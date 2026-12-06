@@ -4,7 +4,7 @@ export function useProfileContent(person: 'Yura' | 'Wilson') {
   // key 一定要帶 person——否則 SPA 導航在 /yura 與 /wilson 之間切換時,
   // useAsyncData 會共用同一份 cache,導致換頁後資料沒更新還顯示上一個人的內容。
   const { data, status, error } = useAsyncData<ProfileContent>(`profile-content-${person}`, () =>
-    $fetch('/api/content'),
+    $fetch('/api/content', { responseType: 'json' }),
   )
 
   const experiences = computed(() =>

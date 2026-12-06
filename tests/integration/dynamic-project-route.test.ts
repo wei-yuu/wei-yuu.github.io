@@ -28,7 +28,9 @@ describe('動態案例頁 /projects/[slug]', async () => {
     // nuxt.config.ts 固定 nitro.preset 為 github-pages(純靜態輸出,沒有
     // server/index.mjs 可以啟動),這裡覆寫成 node-server,才能真的開一個
     // 可以打 HTTP 請求的 server 來測,不影響正式 generate 用的設定。
-    nuxtConfig: { nitro: { preset: 'node-server' } },
+    // fixture flag 是啟動 server 時才注入,此 suite 必須走執行期 API,
+    // 避免讀到建置期(尚未注入 fixture)的靜態快照。
+    nuxtConfig: { nitro: { preset: 'node-server', prerender: { ignore: ['/api/content'] } } },
   })
 
   it('假專案會出現在 /projects 列表', async () => {

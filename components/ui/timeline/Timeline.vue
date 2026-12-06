@@ -1,6 +1,6 @@
 <template>
   <div
-    class="m-auto grid grid-flow-dense grid-cols-[auto_min-content_auto] gap-y-6 p-6 lg:max-w-[1280px] justify-self-center"
+    class="m-auto grid grid-flow-dense grid-cols-[3.5rem_1.75rem_minmax(0,1fr)] gap-y-6 py-6 sm:px-6 md:grid-cols-[minmax(0,1fr)_1.75rem_minmax(0,1fr)] lg:max-w-[1280px] justify-self-center"
     :class="[alignClass]"
   >
     <slot />

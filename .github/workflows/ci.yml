@@ -38,7 +38,9 @@ jobs:
           npm run typecheck
       - name: 'Stage 2: Unit Testing'
         run: npm run test
-      - name: 'Stage 2.5: Dynamic Route Integration Testing'
+      - name: Install Chromium for browser integration tests
+        run: npx playwright install --with-deps chromium
+      - name: 'Stage 2.5: Route & Acceptance Integration Testing'
         run: npm run test:integration
 
   # Stage 3 / 3.5 / 4:只在 push main、手動觸發或排程時跑,PR 不會執行這個 job
