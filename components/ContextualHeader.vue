@@ -44,6 +44,11 @@ function toggleMenu() {
 function handleKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape') closeMenu()
 }
+
+// P1-13:Escape 也涵蓋仍停在觸發鈕及已 Tab 到頁面內容的情境。
+onMounted(() => document.addEventListener('keydown', handleKeydown))
+onBeforeUnmount(() => document.removeEventListener('keydown', handleKeydown))
+watch(() => route.fullPath, () => { menuOpen.value = false })
 </script>
 
 <template>
@@ -95,7 +100,6 @@ function handleKeydown(event: KeyboardEvent) {
       id="mobile-nav"
       aria-label="主要導覽"
       class="border-t border-wy-border-subtle bg-wy-surface md:hidden"
-      @keydown="handleKeydown"
     >
       <PageContainer>
         <div class="flex flex-col gap-1 py-3">

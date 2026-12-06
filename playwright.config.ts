@@ -12,5 +12,7 @@ export default defineConfig({
   },
   use: {
     baseURL: 'http://localhost:4173',
+    // 本機可使用已安裝的 Chrome;CI 預設仍用 Playwright Chromium。
+    ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   },
 })

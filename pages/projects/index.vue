@@ -3,7 +3,7 @@
 const siteConfig = useSiteConfig()
 const pageUrl = computed(() => `${siteConfig.url}/projects`)
 const ogImage = computed(() => `${siteConfig.url}/images/og-projects.png`)
-const { projects, projectPages } = useProjects()
+const { projects, projectPages, status } = useProjects()
 
 useSeoMeta({
   title: '專案作品集 ｜ Wei Yu',
@@ -64,7 +64,15 @@ function toggleHighlights(slug: string) {
           </div>
         </div>
 
-        <p v-if="projects.length === 0" class="mt-10 text-body text-wy-text-muted">作品整理中,敬請期待。</p>
+        <p v-if="status === 'pending'" role="status" class="mt-10 text-body text-wy-text-muted">作品載入中…</p>
+        <div v-else-if="status === 'error'" class="mt-10">
+          <p role="alert" class="text-body text-wy-error">作品載入失敗，請稍後再試。</p>
+          <AppButton to="/" variant="secondary" class="mt-4">回首頁</AppButton>
+        </div>
+        <div v-else-if="projects.length === 0" class="mt-10">
+          <p class="text-body text-wy-text-muted">作品整理中,敬請期待。</p>
+          <AppButton to="/" variant="secondary" class="mt-4">回首頁</AppButton>
+        </div>
 
         <!-- Website 設計文件 §4.4:提案採單欄通欄案例編排,首發沿用此結構;
              多專案時以相同模組往下排列,不自動改兩欄小卡。 -->

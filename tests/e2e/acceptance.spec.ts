@@ -1,0 +1,92 @@
+import { createRequire } from 'node:module'
+import { expect, test } from '@playwright/test'
+import type { AxeResults } from 'axe-core'
+import { compositeContrastFailures } from './helpers/compositeContrast'
+
+const require = createRequire(import.meta.url)
+const routes = ['/', '/wilson', '/yura', '/projects', '/projects/wedding', '/projects/wedding/story-timeline', '/projects/wedding/bullet-engine']
+
+// P1-12/13:驗證真正的 SSG 產物。320px、手機、平板與桌機均涵蓋兩個主題。
+for (const width of [320, 390, 768, 1280]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test.describe(`${width}px ${theme}`, () => {
+      test.use({ viewport: { width, height: 900 }, colorScheme: theme, contextOptions: { reducedMotion: 'reduce' } })
+      for (const path of routes) {
+        test(`${path} 內容完整、圖片穩定且符合 WCAG AA`, async ({ page }, info) => {
+          await page.goto(path)
+          await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+          await expect(page.getByRole('main')).toHaveCount(1)
+          await page.evaluate(() => document.fonts.ready)
+          const images = page.locator('img:visible')
+          for (const img of await images.all()) {
+            const before = await img.boundingBox()
+            await img.scrollIntoViewIfNeeded()
+            await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+            const after = await img.boundingBox()
+            expect(Math.abs(after!.height - before!.height)).toBeLessThanOrEqual(1)
+            expect(Math.abs(after!.width - before!.width)).toBeLessThanOrEqual(1)
+          }
+          await page.evaluate(() => window.scrollTo(0, 0))
+          const layout = await page.evaluate(() => ({
+            overflow: document.documentElement.scrollWidth - innerWidth,
+            outside: [...document.querySelectorAll('h1,h2,h3,p,a,button,input,figcaption')].filter((el) => {
+              const rect = el.getBoundingClientRect()
+              return rect.width > 1 && rect.height > 1 && (rect.left < -1 || rect.right > innerWidth + 1)
+            }).map((el) => el.textContent?.trim()),
+          }))
+          expect(layout.overflow).toBeLessThanOrEqual(0)
+          expect(layout.outside).toEqual([])
+          expect(await compositeContrastFailures(page)).toEqual([])
+          await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+          const results = await page.evaluate(async () => {
+            const axe = (window as unknown as { axe: { run: (context: Document, options: unknown) => Promise<AxeResults> } }).axe
+            return axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] } })
+          })
+          await info.attach('axe-results', { body: JSON.stringify(results, null, 2), contentType: 'application/json' })
+          expect(results.violations.map(({ id, nodes }) => ({ id, nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })) }))).toEqual([])
+          if (width === 320 || width === 1280) {
+            await info.attach('page', { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+          }
+        })
+      }
+    })
+  }
+}
+
+test('海景 picture 提供 AVIF、WebP 與 PNG,且保留原始構圖', async ({ page, request }) => {
+  for (const path of ['/', '/wilson']) {
+    await page.goto(path)
+    const pictures = page.locator('picture').filter({ has: page.locator('img[src*="horizon-"]') })
+    await expect(pictures).toHaveCount(4)
+    for (const picture of await pictures.all()) {
+      await expect(picture.locator('source[type="image/avif"]')).toHaveCount(1)
+      await expect(picture.locator('source[type="image/webp"]')).toHaveCount(1)
+      await expect(picture.locator('img')).toHaveAttribute('src', /\.png/)
+      const urls = await picture.evaluate((el) => [...el.querySelectorAll('source')].flatMap((source) => source.srcset.split(',').map((part) => part.trim().split(' ')[0])))
+      for (const url of urls) expect((await request.get(url!)).ok()).toBe(true)
+    }
+  }
+})
+
+test('320px 故事正文保有可閱讀寬度', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.goto('/projects/wedding/story-timeline')
+  const titles = page.locator('main section h2')
+  await expect(titles).toHaveCount(4)
+  const before = await titles.first().boundingBox()
+  await page.screenshot({ fullPage: true })
+  for (const title of await titles.all()) expect((await title.boundingBox())!.width).toBeGreaterThan(140)
+  expect(Math.abs((await titles.first().boundingBox())!.width - before!.width)).toBeLessThanOrEqual(1)
+})
+
+test('海景對比檢查會攔截低對比文字並還原取樣樣式', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/')
+  const heading = page.getByRole('heading', { level: 1 })
+  await heading.evaluate((el) => { el.style.color = 'rgb(244, 240, 232)' })
+  const failures = await compositeContrastFailures(page)
+  expect(failures.some(({ text }) => text === '各自的風景，共同的海平線。')).toBe(true)
+  await expect(heading).toHaveCSS('color', 'rgb(244, 240, 232)')
+  await expect(heading).toBeVisible()
+  await expect(page.locator('[data-composite-contrast]')).toHaveCount(0)
+})

@@ -25,6 +25,8 @@
       />
       <ul
         data-testid="bullet-static-list"
+        :tabindex="prefersReducedMotion ? 0 : undefined"
+        aria-label="祝福訊息"
         :class="prefersReducedMotion ? 'flex h-full flex-col gap-1.5 overflow-y-auto p-3 text-body-sm text-white' : 'sr-only'"
       >
         <li v-for="bullet in staticMessages" :key="bullet.id">{{ bullet.text }}</li>
@@ -49,6 +51,7 @@
           type="text"
           placeholder="輸入祝福彈幕..."
           aria-describedby="bullet-input-error bullet-input-status"
+          :aria-invalid="Boolean(errorMessage)"
           class="min-w-0 flex-1 rounded border border-wy-border-control bg-wy-surface px-3 py-1.5 text-body-sm text-wy-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wy-focus"
         >
         <AppButton type="submit" :disabled="isThrottled">發送</AppButton>

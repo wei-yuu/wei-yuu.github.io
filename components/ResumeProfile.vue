@@ -128,7 +128,7 @@ const hasContactInfo = computed(() =>
             <p class="shrink-0 font-display-en text-body-sm tracking-wide text-wy-text-muted">EXPERIENCE</p>
           </div>
           <p v-if="status === 'pending'" class="mt-4 text-body-sm text-wy-text-muted">載入中...</p>
-          <p v-else-if="status === 'error'" class="mt-4 text-body-sm text-wy-error">經歷載入失敗,請稍後再試。</p>
+          <p v-else-if="status === 'error'" role="alert" class="mt-4 text-body-sm text-wy-error">經歷載入失敗,請稍後再試。</p>
           <p v-else-if="experiences.length === 0" class="mt-4 text-body-sm text-wy-text-muted">尚無經歷資料。</p>
           <ExperienceTimeline v-else class="mt-6" :items="experiences" :person="person" />
         </section>
@@ -140,6 +140,8 @@ const hasContactInfo = computed(() =>
             <p class="shrink-0 font-display-en text-body-sm tracking-wide text-wy-text-muted">SKILLS</p>
           </div>
           <p v-if="status === 'pending'" class="mt-4 text-body-sm text-wy-text-muted">載入中...</p>
+          <p v-else-if="status === 'error'" role="alert" class="mt-4 text-body-sm text-wy-error">技能載入失敗,請稍後再試。</p>
+          <p v-else-if="skills.length === 0" class="mt-4 text-body-sm text-wy-text-muted">尚無技能資料。</p>
           <SkillMatrix v-else class="mt-6" :items="skills" />
         </section>
 

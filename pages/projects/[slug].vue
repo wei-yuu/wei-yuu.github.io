@@ -22,14 +22,19 @@ const siteConfig = useSiteConfig()
 // 讓每個合法 slug 都被錯誤導向 404(實測用假的第二個專案驗證時抓到)。
 // 改成直接 await useAsyncData 本身,等資料真正回來後才判斷。key 沿用跟
 // useProjects() 相同的 'site-content-projects',共用同一份 payload 快取。
-const { data: content } = await useAsyncData<ProfileContent>('site-content-projects', () =>
-  $fetch('/api/content'),
+const { data: content, error } = await useAsyncData<ProfileContent>('site-content-projects', () =>
+  $fetch('/api/content', { responseType: 'json' }),
 )
 const project = computed(() => content.value?.projects.find((item) => item.slug === slug.value))
 
+// P1-14:資料請求失敗是一般錯誤,不能誤報為作品不存在。
+if (error.value) {
+  throw createError({ statusCode: 500, statusMessage: '作品載入失敗', fatal: true })
+}
+
 // slug 對不到任何專案時當成 404,不要顯示一個標題/內容全空的頁面。
 if (!project.value) {
-  throw createError({ statusCode: 404, statusMessage: '找不到這個作品' })
+  throw createError({ statusCode: 404, statusMessage: '找不到這個作品', fatal: true })
 }
 
 const title = computed(() => project.value?.title ?? '')

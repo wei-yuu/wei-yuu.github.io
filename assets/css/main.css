@@ -122,7 +122,8 @@
      重複宣告。這條規則放在 @layer base,Tailwind 的 focus-visible: utility
      屬於 utilities layer,層級順序上一定會覆寫這裡,兩者不會互相打架。 */
   a:focus-visible,
-  button:focus-visible {
+  button:focus-visible,
+  [tabindex="0"]:focus-visible {
     outline: 2px solid rgb(var(--color-focus));
     outline-offset: 2px;
   }

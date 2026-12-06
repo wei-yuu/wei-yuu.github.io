@@ -46,8 +46,8 @@
           </div>
           <!-- SRS §2.3:真實故事照片的 alt 不能留空——優先用 story-events 的
                imageAlt,沒有時退回節點標題。 -->
-          <img v-else class="w-4/5" :src="photo" :alt="photoAlt || title" @error="handlePhotoError(index)">
-          <span v-if="description" class="w-full whitespace-pre-line text-center text-wrap break-all">
+          <img v-else class="aspect-video w-4/5 object-contain" :src="photo" :alt="photoAlt || title" @error="handlePhotoError(index)">
+          <span v-if="description" class="w-full whitespace-pre-line text-center text-wrap break-words">
             {{ description }}
           </span>
         </div>

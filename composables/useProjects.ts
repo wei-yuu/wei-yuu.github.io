@@ -9,7 +9,7 @@ function isPublished(project: ProjectItem): boolean {
 
 export function useProjects() {
   const { data, status, error } = useAsyncData<ProfileContent>('site-content-projects', () =>
-    $fetch('/api/content'),
+    $fetch('/api/content', { responseType: 'json' }),
   )
 
   const projects = computed(() =>

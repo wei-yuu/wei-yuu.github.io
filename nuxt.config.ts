@@ -16,6 +16,9 @@ export default defineNuxtConfig({
   ssr: true,
   nitro: {
     preset: 'github-pages',
+    // P1-14:404 fallback 沒有頁面 payload,仍需讀公開內容判斷未知專案。
+    // GitHub Pages 沒有執行期 API,必須把 JSON 一起輸出。
+    prerender: { routes: ['/api/content'] },
   },
 
   // SRS §2.1:TypeScript 5.x Strict Mode
