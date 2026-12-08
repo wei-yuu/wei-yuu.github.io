@@ -18,57 +18,7 @@ const contentClass = computed(() =>
        手機 160px、桌機 208px,並在 92% 處消融至頁面底色。圖片與線條均為
        裝飾,列印時整段移除。 -->
   <section class="no-print relative isolate h-40 overflow-hidden bg-wy-bg md:h-52">
-    <!-- P1-03(Figma 19:255/19:356/19:460/19:560 核實):A03 不重新製作圖檔,
-         直接沿用首頁已有的四張 horizon-* 圖——桌機/手機是不同構圖裁切
-         (1672×941 vs 1086×1448),不是同一張圖縮放,所以分兩層 wrapper
-         各自負責一個斷點,跟 pages/index.vue 首頁 Hero 的做法一致。
-         不透明度淺色 80%、深色 50%(2026-10-01 對照 Figma 與實際畫面拍板,
-         高於 Website 設計文件 §5.1 當時寫的 10–16%/8–12%)。在頁首高度
-         92% 處另外用下方的漸層 div 消融至 --color-bg。 -->
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 md:hidden">
-      <NuxtPicture
-        src="/images/horizon-light-mobile.png"
-        format="avif,webp"
-        sizes="1086px"
-        :img-attrs="{ class: 'h-full w-full object-cover' }"
-        width="1086"
-        height="1448"
-        class="block h-full w-full opacity-[0.8] dark:hidden"
-        alt=""
-      />
-      <NuxtPicture
-        src="/images/horizon-dark-mobile.png"
-        format="avif,webp"
-        sizes="1086px"
-        :img-attrs="{ class: 'h-full w-full object-cover' }"
-        width="1086"
-        height="1448"
-        class="hidden h-full w-full opacity-[0.5] dark:block"
-        alt=""
-      />
-    </div>
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 hidden md:block">
-      <NuxtPicture
-        src="/images/horizon-light.png"
-        format="avif,webp"
-        sizes="1672px"
-        :img-attrs="{ class: 'h-full w-full object-cover' }"
-        width="1672"
-        height="941"
-        class="block h-full w-full opacity-[0.8] dark:hidden"
-        alt=""
-      />
-      <NuxtPicture
-        src="/images/horizon-dark.png"
-        format="avif,webp"
-        sizes="1672px"
-        :img-attrs="{ class: 'h-full w-full object-cover' }"
-        width="1672"
-        height="941"
-        class="hidden h-full w-full opacity-[0.5] dark:block"
-        alt=""
-      />
-    </div>
+    <HorizonPicture inner />
 
     <div
       v-if="showGrid"

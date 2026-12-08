@@ -191,11 +191,9 @@ test.describe('專案作品集', () => {
   // 只肉眼看渲染結果(換成只支援其中一種格式的瀏覽器也不會壞)。
   test('/projects/wedding 的真實截圖都有 AVIF 與 WebP 雙重備援格式', async ({ page }) => {
     await page.goto('/projects/wedding')
-    const pictures = page.locator('picture')
-    const count = await pictures.count()
-    expect(count).toBeGreaterThan(0)
-    for (let i = 0; i < count; i++) {
-      const picture = pictures.nth(i)
+    const pictures = page.locator('picture').filter({ has: page.locator('img[src*="wedding-site-"], img[src*="bullet-engine-preview"]') })
+    await expect(pictures).toHaveCount(3)
+    for (const picture of await pictures.all()) {
       await expect(picture.locator('source[type="image/avif"]')).toHaveCount(1)
       await expect(picture.locator('source[type="image/webp"]')).toHaveCount(1)
     }

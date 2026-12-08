@@ -57,15 +57,57 @@ test('海景 picture 提供 AVIF、WebP 與 PNG,且保留原始構圖', async ({
   for (const path of ['/', '/wilson']) {
     await page.goto(path)
     const pictures = page.locator('picture').filter({ has: page.locator('img[src*="horizon-"]') })
-    await expect(pictures).toHaveCount(4)
+    await expect(pictures).toHaveCount(2)
     for (const picture of await pictures.all()) {
-      await expect(picture.locator('source[type="image/avif"]')).toHaveCount(1)
-      await expect(picture.locator('source[type="image/webp"]')).toHaveCount(1)
+      await expect(picture.locator('source[type="image/avif"]')).toHaveCount(2)
+      await expect(picture.locator('source[type="image/webp"]')).toHaveCount(2)
       await expect(picture.locator('img')).toHaveAttribute('src', /\.png/)
       const urls = await picture.evaluate((el) => [...el.querySelectorAll('source')].flatMap((source) => source.srcset.split(',').map((part) => part.trim().split(' ')[0])))
       for (const url of urls) expect((await request.get(url!)).ok()).toBe(true)
     }
   }
+})
+
+for (const width of [390, 1280]) {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${width}px ${theme} 只下載適用海景,並支援切換主題及斷點`, async ({ page }) => {
+      // 儲存偏好故意與系統相反,避免只支援 prefers-color-scheme 的假陽性。
+      await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' })
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript((theme) => localStorage.setItem('wy-theme', theme), theme)
+      const requests: string[] = []
+      page.on('request', (request) => {
+        if (request.resourceType() === 'image' && request.url().includes('/horizon-')) requests.push(request.url())
+      })
+      const suffix = width < 768 ? '-mobile.png' : '.png'
+      for (const path of ['/', '/wilson']) {
+        requests.length = 0
+        await page.goto(path)
+        await page.waitForLoadState('networkidle')
+        const image = page.locator('picture img:visible').first()
+        await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+        expect(requests).toHaveLength(1)
+        expect(requests[0]).toContain(`horizon-${theme}${suffix}`)
+        await expect(image).toHaveJSProperty('currentSrc', requests[0])
+      }
+      const next = theme === 'light' ? 'dark' : 'light'
+      await page.getByRole('button', { name: `切換為${next === 'dark' ? '深' : '淺'}色模式` }).filter({ visible: true }).click()
+      const visible = page.locator('picture img:visible').first()
+      await expect.poll(() => visible.evaluate((el: HTMLImageElement) => el.currentSrc)).toContain(`horizon-${next}${suffix}`)
+      await expect.poll(() => visible.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+      await page.setViewportSize({ width: width < 768 ? 1280 : 390, height: 900 })
+      await expect.poll(() => visible.evaluate((el: HTMLImageElement) => el.currentSrc)).toContain(`horizon-${next}${width < 768 ? '.png' : '-mobile.png'}`)
+    })
+  }
+}
+
+test('網站字集以外的中文仍可載入完整字型', async ({ page }) => {
+  await page.goto('/projects/wedding/bullet-engine')
+  const loaded = await page.evaluate(async () => {
+    const faces = await document.fonts.load('16px "Noto Sans TC"', '龜')
+    return faces.length > 0 && faces.every((face) => face.status === 'loaded')
+  })
+  expect(loaded).toBe(true)
 })
 
 test('320px 故事正文保有可閱讀寬度', async ({ page }) => {
