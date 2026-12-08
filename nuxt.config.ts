@@ -33,13 +33,24 @@ export default defineNuxtConfig({
   // @nuxt/fonts 會自動掃描實際用到的 font-family 並自架(self-host),不用自
   // 己手動連 Google Fonts CDN,對 §2.2 的 LCP 門檻更友善。
   fonts: {
+    throwOnError: true,
+    providers: { content: fileURLToPath(new URL('./utils/contentFontProvider.ts', import.meta.url)) },
     defaults: {
-      weights: [400, 500, 600, 700],
+      // 同一組 variable font 涵蓋既有字重,不重複輸出每個字重的 CJK 分片。
+      weights: ['400 700'],
+      styles: ['normal'],
       subsets: ['latin', 'chinese-traditional'],
+      preload: false,
     },
+    families: [
+      { name: 'Noto Sans TC', provider: 'content' },
+      { name: 'Noto Serif TC', provider: 'content', preload: false },
+    ],
   },
 
   css: ['~/assets/css/main.css'],
+  // main.css 已含三個 @tailwind 指令;避免模組再注入預設 CSS 與第二份字型宣告。
+  tailwindcss: { cssPath: '~/assets/css/main.css' },
 
   image: {
     // SRS §2.1:建置期自動轉檔 WebP/AVIF

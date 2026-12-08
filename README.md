@@ -45,6 +45,51 @@ axe WCAG AA 檢查，以及鍵盤、減少動態與靜態 404 復原。使用
 `generate` 同時輸出公開 `/api/content` JSON，供沒有頁面 payload 的 404 fallback
 判斷未知作品；靜態主機可能不提供 JSON Content-Type，因此用戶端明確指定 JSON 解析。
 
+## 字型與海景載入
+
+`utils/contentFontProvider.ts` 在建置時收集 UI、目前內容快取(無快取時讀備份)的字元，
+將 Noto Sans TC／Noto Serif TC 分為首頁、內頁內容與其餘 CJK 字集；襯線內容字集
+只含章節與專案標題。字重保留 400–700 variable font，不一次預載完整中文字型。
+彈幕輸入不在內容字集內的中文，仍使用原始完整 CJK 分片。字型解析失敗會中止建置。
+Tailwind 只注入 `assets/css/main.css`，避免重複產生樣式與字型宣告。
+
+首頁與內頁共用 `HorizonPicture`，以原生 picture 的 media 選擇 768px 前後的原始構圖，
+保留 AVIF／WebP／PNG 與手動明暗偏好。head 預載腳本只選當下所需的 AVIF；
+不支援 AVIF 的瀏覽器依 type 跳過預載。隱藏主題的圖片延遲載入，所有格式在 SSG 時輸出。
+
+效能報告需對重新產生的 `.output/public` 量測，不能沿用舊產物。啟動
+`npx serve .output/public -l 4173` 後，另開終端機執行(需要 Chromium／Chrome；
+非預設安裝位置可設定 `CHROME_PATH`)：
+
+```bash
+mkdir -p .cache/performance
+npx --yes lighthouse@13.5.0 http://localhost:4173 --chrome-flags="--headless --no-sandbox" --output=json --output-path=.cache/performance/home-mobile.json
+npx --yes lighthouse@13.5.0 http://localhost:4173 --preset=desktop --chrome-flags="--headless --no-sandbox" --output=json --output-path=.cache/performance/home-desktop.json
+```
+
+Lighthouse 的 TBT 不能當作 INP；本機 Event Timing 互動樣本也不代表正式訪客的 INP。
+P1-15 仍須依 SRS 逐頁檢查 LCP、CLS、四項分數，並於正式發布後複測。
+
+2026-12-07 本機冷啟動量測(Node 22.23.2／npm 10.9.8、Lighthouse 13.5.0、
+Chromium 151、預設 mobile／desktop 模擬節流、light、每個情境一次)：
+
+| 路由 | 手機 Performance／LCP | 桌機 Performance／LCP |
+| --- | --- | --- |
+| `/` | 96／2.319s | 100／0.543s |
+| `/wilson` | 88／3.606s | 99／0.767s |
+| `/yura` | 82／3.757s | 100／0.770s |
+| `/projects` | 81／3.758s | 99／0.767s |
+| `/projects/wedding` | 81／3.984s | 99／0.832s |
+| `/projects/wedding/bullet-engine` | 87／3.761s | 99／0.773s |
+| `/projects/wedding/story-timeline` | 86／3.310s | 100／0.729s |
+
+14 個情境的 Accessibility／Best Practices／SEO 均為 100，CLS 最大 0.0477。
+首頁手機基準為 Performance 73／LCP 5.279s；HTML 由 1,854,882 bytes 減至
+268,403 bytes。首頁首次載入只下載適用海景與 1 個字型。手機 LCP 與部分頁面
+Performance 仍未達 SRS，P1-15 維持未完成；報告存於 `.cache/performance/`。
+另以 4 倍 CPU 節流測量 390／1280px、light／dark 的主題、手機選單及彈幕操作，
+各情境最大 Event Timing 為 48–80ms；這是本機互動樣本，正式 INP 仍待發布後驗證。
+
 ## 部署
 
 `.github/workflows/ci.yml`:PR 跑 Stage 1-2.5;push main / `workflow_dispatch` /
