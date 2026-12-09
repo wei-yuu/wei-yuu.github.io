@@ -117,12 +117,20 @@ describe('建置內容字型', () => {
   })
 
   it('Full 別名提供原字體的完整 CJK,不混用不同字體', async () => {
-    resolveFont.mockResolvedValue({ fonts: [{ src: [{ url: 'full.woff2' }] }] })
+    resolveFont.mockResolvedValue({ fonts: [{ src: [{ url: 'full.woff2' }] }], fallbacks: ['serif'] })
     const font = await provider()({ storage: { getItem: vi.fn(), setItem: vi.fn() } })
     const options = { weights: ['400 700'], styles: ['normal' as const], subsets: ['latin'], formats: ['woff2' as const] }
-    await font!.resolveFont('Noto Serif TC Full', options)
+    const result = await font!.resolveFont('Noto Serif TC Full', options)
     expect(resolveFont).toHaveBeenCalledWith('Noto Serif TC', options)
     expect(resolveFont).toHaveBeenCalledTimes(1)
+    expect(result!.fonts[0]!.src).toEqual([{ url: 'full.woff2' }])
+    expect(result!.fallbacks).toEqual([])
+  })
+
+  it('完整 CJK 解析失敗時中止,不輸出缺少任意中文備援的成功建置', async () => {
+    resolveFont.mockResolvedValue({ fonts: [] })
+    const font = await provider()({ storage: { getItem: vi.fn(), setItem: vi.fn() } })
+    await expect(font!.resolveFont('Noto Sans TC Full', { weights: ['400 700'], styles: ['normal'], subsets: ['latin'], formats: ['woff2'] })).rejects.toThrow('完整字型')
   })
 
   it('襯線首頁分片不包含只用於正文的首頁文字', async () => {
