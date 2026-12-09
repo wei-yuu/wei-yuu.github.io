@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import { defineFontProvider, providers } from 'unifont'
+import { isForPerson, mapExperience, mapPerson, mapProject, mapSkill } from './notion'
+import type { NotionPage } from '../types/notion'
 
-export function collectFontGlyphs(root: string, scope: 'site' | 'home' | 'serif' = 'site') {
+export function collectFontGlyphs(root: string, scope: 'site' | 'home' | 'serif' | 'resume-ui' | 'project-ui' = 'site') {
   // 只讀網站公開內容及 UI 原始碼,不讀 .env 或原始 Notion blocks。
   const files: string[] = []
   function walk(dir: string) {
@@ -19,9 +21,11 @@ export function collectFontGlyphs(root: string, scope: 'site' | 'home' | 'serif'
   } else {
     for (const dir of ['pages', 'components', 'composables']) walk(join(root, dir))
     files.push(join(root, 'error.vue'))
-    const cache = join(root, '.cache/active-content.json')
-    if (existsSync(cache)) files.push(cache)
-    else walk(join(root, 'content/backup'))
+    if (!scope.endsWith('-ui')) {
+      const cache = join(root, '.cache/active-content.json')
+      if (existsSync(cache)) files.push(cache)
+      else walk(join(root, 'content/backup'))
+    }
   }
 
   // 純 ASCII 保留標點與輸入計數;其餘依本次建置內容收集,不硬編碼正式文案。
@@ -37,6 +41,11 @@ export function collectFontGlyphs(root: string, scope: 'site' | 'home' | 'serif'
   }
   for (const path of files) {
     if (!existsSync(path)) continue
+    const name = relative(root, path).replaceAll('\\', '/')
+    // 只排除已知另一組專用的 UI;新元件預設共用,不會因分類未更新而缺字。
+    const projectOnly = /^(pages\/projects\/|components\/(bullet\/|story\/|ui\/timeline\/|GlassCover\.vue|HighlightIcon\.vue)|composables\/use(?:WeddingContent|Projects)\.ts$)/.test(name)
+    const resumeOnly = /^(pages\/(?:wilson|yura)\.vue|components\/(?:ResumeProfile|PersonTabs|ExperienceTimeline|SkillMatrix)\.vue|composables\/useProfileContent\.ts$)/.test(name)
+    if ((scope === 'resume-ui' && projectOnly) || (scope === 'project-ui' && resumeOnly)) continue
     const raw = readFileSync(path, 'utf8')
     if (path.endsWith('.json')) {
       text += scope === 'serif' ? titles(JSON.parse(raw)) : JSON.stringify(JSON.parse(raw))
@@ -50,6 +59,51 @@ export function collectFontGlyphs(root: string, scope: 'site' | 'home' | 'serif'
   return [...new Set([...text].filter((char) => char.codePointAt(0)! >= 32))].sort()
 }
 
+export function collectFontCorpora(root: string): Set<string>[] {
+  const cache = join(root, '.cache/active-content.json')
+  const raw = existsSync(cache) ? JSON.parse(readFileSync(cache, 'utf8')) : undefined
+  function rows(key: string): NotionPage[] {
+    const backup = join(root, `content/backup/${key}.json`)
+    const value = raw ? raw[key] : existsSync(backup) ? JSON.parse(readFileSync(backup, 'utf8')) : []
+    return Array.isArray(value) ? value : []
+  }
+  const projects = rows('projects').map(mapProject)
+  const people = rows('people').map(mapPerson)
+  const experiences = rows('experiences').map(mapExperience)
+  const skills = rows('skills').map(mapSkill)
+  const profiles = ['Wilson', 'Yura'].map((person) => ({
+    people: people.filter((item) => item.name.toLowerCase() === person.toLowerCase()),
+    experiences: experiences.filter((item) => isForPerson(item.targetUsers, person)),
+    skills: skills.filter((item) => isForPerson(item.targetUsers, person)),
+    // 履歷只顯示相關作品的卡片,不包含案例正文。
+    projects: projects.filter((item) => item.slug && item.roleAttribution.some((role) => role.person.toLowerCase() === person.toLowerCase()))
+      .map(({ title, summary, techStack }) => ({ title, summary, techStack })),
+  }))
+  const pageDir = join(root, 'content/backup/project-pages')
+  const projectPages = raw ? raw.projectPages ?? {} : (existsSync(pageDir)
+    ? readdirSync(pageDir).filter((name) => name.endsWith('.json')).map((name) => JSON.parse(readFileSync(join(pageDir, name), 'utf8')))
+    : [])
+  return [...profiles, { projects, projectPages }].map((content, index) =>
+    new Set(collectFontGlyphs(root, index < profiles.length ? 'resume-ui' : 'project-ui').join('') + JSON.stringify(content)),
+  )
+}
+
+export function partitionFontGlyphs(glyphs: string[], primary: string[], corpora: Set<string>[]) {
+  const pinned = new Set(primary)
+  const partitions = new Map<string, string[]>()
+  for (const char of glyphs) {
+    if (pinned.has(char)) continue
+    // 依 Wilson/Yura/作品頁的使用組合分組;每個字元只屬於一個分片。
+    // 尚未分類的字元也保留,新增頁面或內容不會因此缺字。
+    const membership = corpora.map((corpus) => corpus.has(char) ? '1' : '0').join('')
+    const key = membership.includes('1') ? membership : '1'.repeat(corpora.length)
+    const group = partitions.get(key) ?? []
+    group.push(char)
+    partitions.set(key, group)
+  }
+  return [...partitions.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, chars]) => chars)
+}
+
 export default defineFontProvider('content', async (_options, context) => {
   const google = await providers.google()(context)
   const root = fileURLToPath(new URL('../', import.meta.url))
@@ -57,6 +111,7 @@ export default defineFontProvider('content', async (_options, context) => {
   const serif = collectFontGlyphs(root, 'serif')
   const home = collectFontGlyphs(root, 'home')
   const homeSet = new Set(home)
+  const corpora = collectFontCorpora(root)
   return {
     async resolveFont(family, options) {
       if (!google) return
@@ -68,21 +123,22 @@ export default defineFontProvider('content', async (_options, context) => {
       // 首頁沒有襯線正文,只保留標題實際使用且與首頁共用的字元。
       const primaryGlyphs = family === 'Noto Serif TC' ? content.filter((char) => homeSet.has(char)) : home
       const remaining = content.filter((char) => !homeSet.has(char))
-      const subset = await google.resolveFont(family, {
+      const groups = family === 'Noto Sans TC' ? partitionFontGlyphs(content, home, corpora) : remaining.length ? [remaining] : []
+      const subsets = await Promise.all(groups.map((chars) => google.resolveFont(family, {
         ...options,
-        options: { experimental: { glyphs: remaining } },
-      })
+        options: { experimental: { glyphs: chars } },
+      })))
       const primary = await google.resolveFont(family, {
         ...options,
         options: { experimental: { glyphs: primaryGlyphs } },
       })
-      if (!subset?.fonts.length || !primary?.fonts.length) throw new Error(`無法建立 ${family} 內容字型`)
+      if (subsets.some((subset) => !subset?.fonts.length) || !primary?.fonts.length) throw new Error(`無法建立 ${family} 內容字型`)
       return {
         // 首屏只宣告已知字集;完整 CJK 由獨立 CSS 的 Full 家族提供。
-        fonts: [...subset.fonts.map((font) => ({
+        fonts: [...subsets.flatMap((subset, index) => subset!.fonts.map((font) => ({
           ...font,
-          unicodeRange: remaining.map((char) => `U+${char.codePointAt(0)!.toString(16)}`),
-        })), ...primary.fonts.map((font) => ({
+          unicodeRange: groups[index]!.map((char) => `U+${char.codePointAt(0)!.toString(16)}`),
+        }))), ...primary.fonts.map((font) => ({
           ...font,
           unicodeRange: primaryGlyphs.map((char) => `U+${char.codePointAt(0)!.toString(16)}`),
         }))],

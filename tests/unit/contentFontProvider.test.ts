@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import provider, { collectFontGlyphs } from '../../utils/contentFontProvider'
+import provider, { collectFontCorpora, collectFontGlyphs, partitionFontGlyphs } from '../../utils/contentFontProvider'
 
 const { resolveFont } = vi.hoisted(() => ({ resolveFont: vi.fn() }))
 vi.mock('unifont', async (original) => {
@@ -57,14 +57,63 @@ describe('建置內容字型', () => {
   })
 
   it('首屏只提供互斥的首頁與內容字集,不混入完整 CJK', async () => {
-    resolveFont.mockResolvedValueOnce({ fonts: [{ src: [{ url: 'subset.woff2' }] }] })
-      .mockResolvedValueOnce({ fonts: [{ src: [{ url: 'home.woff2' }] }] })
+    resolveFont.mockResolvedValue({ fonts: [{ src: [{ url: 'subset.woff2' }] }] })
     const font = await provider()({ storage: { getItem: vi.fn(), setItem: vi.fn() } })
     const result = await font!.resolveFont('Noto Sans TC', { weights: ['400 700'], styles: ['normal'], subsets: ['latin'], formats: ['woff2'] })
-    expect(result!.fonts.map((font) => font.src)).toEqual([[{ url: 'subset.woff2' }], [{ url: 'home.woff2' }]])
-    expect(result!.fonts[1]!.unicodeRange).toContain('U+6d77')
-    expect(result!.fonts[0]!.unicodeRange).not.toContain('U+6d77')
-    expect(resolveFont).toHaveBeenCalledTimes(2)
+    expect(result!.fonts.at(-1)!.unicodeRange).toContain('U+6d77')
+    const ranges = result!.fonts.flatMap((font) => font.unicodeRange!)
+    const expected = collectFontGlyphs(join(import.meta.dirname, '../..')).map((char) => `U+${char.codePointAt(0)!.toString(16)}`)
+    expect(new Set(ranges).size).toBe(ranges.length)
+    expect(new Set(ranges)).toEqual(new Set(expected))
+    expect(resolveFont.mock.calls.length).toBeGreaterThan(2)
+  })
+
+  it('依使用組合分片,首頁、共享與未分類字元都不重複或遺失', () => {
+    const groups = partitionFontGlyphs(['海', '岸', '潮', '汐', '龜', '🌊'], ['海'], [new Set('海岸潮'), new Set('海潮汐')])
+    expect(groups).toEqual([['汐'], ['岸'], ['潮', '龜', '🌊']])
+    expect(groups.flat()).not.toContain('海')
+    expect(new Set(groups.flat()).size).toBe(5)
+  })
+
+  it('以 Rollup 人名分類履歷,備份與有效快取保持相同內容來源', () => {
+    const root = fixture()
+    const experience = {
+      id: 'experience', properties: {
+        Company: { type: 'title', title: [{ plain_text: '獨屬經歷' }] },
+        TargetUserName: { type: 'rollup', rollup: { type: 'array', array: [{ type: 'title', title: [{ plain_text: 'Wilson' }] }] } },
+      },
+    }
+    writeFileSync(join(root, 'content/backup/experiences.json'), JSON.stringify([experience]))
+    mkdirSync(join(root, 'content/backup/project-pages'))
+    writeFileSync(join(root, 'content/backup/project-pages/project.json'), '{"content":{"title":"鯨"}}')
+    const backup = collectFontCorpora(root)
+    expect(backup[0]!.has('獨')).toBe(true)
+    expect(backup[1]!.has('獨')).toBe(false)
+    expect(backup[2]!.has('獨')).toBe(false)
+    expect(backup[2]!.has('鯨')).toBe(true)
+    expect(backup.every((corpus) => corpus.has('海'))).toBe(true)
+    mkdirSync(join(root, '.cache'))
+    writeFileSync(join(root, '.cache/active-content.json'), JSON.stringify({ experiences: [] }))
+    expect(collectFontCorpora(root).some((corpus) => corpus.has('獨'))).toBe(false)
+    expect(collectFontCorpora(root).some((corpus) => corpus.has('鯨'))).toBe(false)
+  })
+
+  it('專用 UI 不混入另一組,新元件預設共用且整體字元完整保留', () => {
+    const root = fixture()
+    mkdirSync(join(root, 'pages/projects'))
+    mkdirSync(join(root, 'components'))
+    writeFileSync(join(root, 'pages/projects/index.vue'), '<template>婚禮</template>')
+    writeFileSync(join(root, 'components/ResumeProfile.vue'), '<template>履歷</template>')
+    writeFileSync(join(root, 'components/Future.vue'), '<template>未來</template>')
+    const resume = collectFontGlyphs(root, 'resume-ui')
+    const project = collectFontGlyphs(root, 'project-ui')
+    expect(resume).toContain('履')
+    expect(resume).not.toContain('婚')
+    expect(project).toContain('婚')
+    expect(project).not.toContain('履')
+    expect(resume).toContain('未')
+    expect(project).toContain('未')
+    expect(collectFontGlyphs(root)).toEqual(expect.arrayContaining(['婚', '履', '未']))
   })
 
   it('Full 別名提供原字體的完整 CJK,不混用不同字體', async () => {

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { expect, test } from '@playwright/test'
 import type { AxeResults } from 'axe-core'
 import { compositeContrastFailures } from './helpers/compositeContrast'
+import { collectFontCorpora, collectFontGlyphs, partitionFontGlyphs } from '../../utils/contentFontProvider'
 
 const require = createRequire(import.meta.url)
 const routes = ['/', '/wilson', '/yura', '/projects', '/projects/wedding', '/projects/wedding/story-timeline', '/projects/wedding/bullet-engine']
@@ -113,6 +114,34 @@ test('完整中文字型宣告延後載入,正文與襯線備援都支援網站�
     return results.every((faces) => faces.length > 0 && faces.every((face) => face.status === 'loaded'))
   })
   expect(loaded).toBe(true)
+})
+
+test('內容分片實際提供宣告的中文字元,不降級成系統字體', async ({ page }) => {
+  const root = process.cwd()
+  const groups = partitionFontGlyphs(collectFontGlyphs(root), collectFontGlyphs(root, 'home'), collectFontCorpora(root))
+    .map((chars) => chars.filter((char) => /\p{Script=Han}/u.test(char)).join('')).filter(Boolean)
+  await page.goto('/yura')
+  await page.evaluate(async (groups) => {
+    for (const [index, text] of groups.entries()) {
+      const probe = document.createElement('span')
+      probe.id = `font-probe-${index}`
+      probe.textContent = text
+      probe.style.fontFamily = '"Noto Sans TC", sans-serif'
+      document.body.append(probe)
+    }
+    await document.fonts.ready
+  }, groups)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('DOM.enable')
+  await cdp.send('CSS.enable')
+  const { root: rootNode } = await cdp.send('DOM.getDocument')
+  for (const index of groups.keys()) {
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: rootNode.nodeId, selector: `#font-probe-${index}` })
+    const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId })
+    expect(fonts.length).toBeGreaterThan(0)
+    expect(fonts.every((font) => font.isCustomFont && font.familyName.includes('Noto Sans TC'))).toBe(true)
+  }
+  await cdp.detach()
 })
 
 test('完整字型樣式暫時載入失敗時,核心頁面仍可閱讀與操作', async ({ page }) => {
