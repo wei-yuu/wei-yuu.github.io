@@ -54,6 +54,8 @@ axe WCAG AA 檢查，以及鍵盤、減少動態與靜態 404 復原。使用
 由 `fullFonts.client.ts` 在聚焦文字輸入時載入，供彈幕等訪客輸入使用。
 Tailwind 透過 CSS 變數引用備援別名，並停用 Fonts 的變數掃描，避免完整宣告再混入首屏。
 備援樣式請求失敗時，核心內容仍使用已知字集，其餘文字使用系統備援；字型解析失敗則中止建置。
+Full 別名只註冊字型檔案，不產生未使用的度量備援 CSS，避免建置另抓遠端度量資料；
+實際主字體的度量備援保留。
 Tailwind 只注入 `assets/css/main.css`，避免重複產生樣式與字型宣告。
 
 內頁正文再依 Wilson／Yura 履歷與作品內容的使用組合拆成互斥分片，瀏覽器透過
@@ -64,8 +66,18 @@ Tailwind 只注入 `assets/css/main.css`，避免重複產生樣式與字型宣�
 字集與分組都使用同一份內容來源：有快取時不混入舊備份，無快取時才讀本地備份。
 
 首頁與內頁共用 `HorizonPicture`，以原生 picture 的 media 選擇 768px 前後的原始構圖，
-保留 AVIF／WebP／PNG 與手動明暗偏好。head 預載腳本只選當下所需的 AVIF；
+保留 AVIF／WebP／PNG 與手動明暗偏好。首頁及桌機的 head 預載腳本只選當下所需的 AVIF；
 不支援 AVIF 的瀏覽器依 type 跳過預載。隱藏主題的圖片延遲載入，所有格式在 SSG 時輸出。
+
+內頁手機橫幅另提供 480／828／1086px 的 `srcset`，以 `sizes="100vw"` 依視窗及
+畫素密度選圖；首頁長海景保留原解析度，避免內容高度造成 cover 放大。手機內頁在
+picture 出現時只提早啟用目前主題的圖片，由同一個原生 img 處理 srcset 與快取，
+避免預載小圖但顯示快取大圖的重複請求。SSR 與 client 的 loading 值保持一致；
+首頁及桌機維持 head AVIF 預載。
+
+全站 NuxtLink 採 `prefetchOn: { visibility: false, interaction: true }`，滑鼠移入或
+鍵盤聚焦時才預載下一頁，避免閱讀首屏時抓取其他頁面的程式與 payload。手機仍可
+直接點擊導航，無須先預載（[NuxtLink 文件](https://nuxt.com/docs/3.x/api/components/nuxt-link#custom-prefetch-triggers)）。
 
 效能報告需對重新產生的 `.output/public` 量測，不能沿用舊產物。啟動
 `npx serve .output/public -l 4173` 後，另開終端機執行(需要 Chromium／Chrome；
@@ -154,6 +166,39 @@ lint、typecheck、97 項單元、22 項整合、generate、104 項 E2E 驗證�
 4 倍 CPU 節流下，390／1280px × light／dark 的主題、手機選單、首次聚焦、中文輸入
 與彈幕發送，最大 Event Timing 為 40–48ms；這仍不是正式 INP。Safari、讀屏器、
 正式主機與實機驗證尚待完成。原始報告存於 `.cache/performance/2026-12-09-final/`。
+
+2026-12-09 後續載入調整，使用相同版本、節流、主題與冷啟動設定，對最終靜態產物
+量測 7 路由 × mobile／desktop，每個情境一次：
+
+| 路由 | 手機 Performance／LCP | 桌機 Performance／LCP |
+| --- | --- | --- |
+| `/` | 98／2.104s | 100／0.445s |
+| `/wilson` | 88／3.160s | 100／0.651s |
+| `/yura` | 92／2.709s | 100／0.608s |
+| `/projects` | 91／3.161s | 100／0.691s |
+| `/projects/wedding` | 87／3.384s | 100／0.730s |
+| `/projects/wedding/bullet-engine` | 91／3.160s | 100／0.690s |
+| `/projects/wedding/story-timeline` | 89／3.008s | 100／0.651s |
+
+首頁 Script 傳輸由 106,105 降至 93,840 bytes，Fetch 由 18,427 降至 559 bytes；
+七條路由首次閱讀均只請求目前頁面的 payload，互動預載與手機直接導航已通過驗證。
+手機模擬環境的內頁海景選用 828px AVIF，由 37,700 降至 26,323 bytes（約少 30%）；
+首頁保持原解析度。冷啟動與跨頁快取均只下載適用海景，DPR 1／2／3 與明暗偏好、
+斷點切換及 hydration 已驗證。首頁 HTML 為 53,211 bytes，16 則字型宣告；
+字型傳輸量與前輪分片結果相同。Full 別名停用未使用的度量備援 CSS 後，
+不再為這份宣告額外下載遠端度量資料，主字體備援與完整 CJK 字型保留。
+
+14 情境的 Accessibility／Best Practices／SEO 均 100，CLS 最大 0.0477。
+Wilson 手機 LCP 為 3.160s，與前輪 3.156s 接近；部分路由變快，
+仍不能將單次量測或下載量減少視為穩定達標。P1-15 保持未完成，後續優先檢查
+內頁字型完成與 hydration／彈幕初始化的主執行緒時序，並重複量測。
+
+lint、typecheck、98 項單元、22 項整合、generate、110 項 E2E 全部通過；
+靜態 HTML、公開內容 JSON、24 個海景 source 與 218 個字型檔案已檢查。
+4 倍 CPU 節流下，390／1280px × light／dark 的主題、選單、首次聚焦、中文輸入
+與彈幕發送，最大 Event Timing 為 48–96ms；仍僅為本機互動樣本。
+正式主機、實機、正式 INP、Safari 與讀屏器仍待驗證。原始報告存於
+`.cache/performance/2026-12-09-loading-final/`（不納入 Git）。
 
 ## 部署
 

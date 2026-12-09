@@ -72,6 +72,10 @@ test('海景 picture 提供 AVIF、WebP 與 PNG,且保留原始構圖', async ({
 for (const width of [390, 1280]) {
   for (const theme of ['light', 'dark'] as const) {
     test(`${width}px ${theme} 只下載適用海景,並支援切換主題及斷點`, async ({ page }) => {
+      const hydrationErrors: string[] = []
+      page.on('console', (message) => {
+        if (/hydration/i.test(message.text())) hydrationErrors.push(message.text())
+      })
       // 儲存偏好故意與系統相反,避免只支援 prefers-color-scheme 的假陽性。
       await page.emulateMedia({ colorScheme: theme === 'light' ? 'dark' : 'light' })
       await page.setViewportSize({ width, height: 900 })
@@ -98,8 +102,30 @@ for (const width of [390, 1280]) {
       await expect.poll(() => visible.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
       await page.setViewportSize({ width: width < 768 ? 1280 : 390, height: 900 })
       await expect.poll(() => visible.evaluate((el: HTMLImageElement) => el.currentSrc)).toContain(`horizon-${next}${width < 768 ? '.png' : '-mobile.png'}`)
+      expect(hydrationErrors).toEqual([])
     })
   }
+}
+
+for (const [scale, width] of [[1, 480], [2, 828], [3, 1086]] as const) {
+  test.describe(`手機 ${scale}x 海景`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: scale, colorScheme: 'light' })
+    test('提早啟用原生 picture,只下載對應解析度', async ({ page }) => {
+      const requests: string[] = []
+      page.on('request', (request) => {
+        if (request.resourceType() === 'image' && request.url().includes('horizon-light-mobile.png')) requests.push(request.url())
+      })
+      await page.goto('/wilson')
+      await page.waitForLoadState('networkidle')
+      await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(0)
+      expect(requests).toHaveLength(1)
+      expect(requests[0]).toContain(`w_${width}&f_avif`)
+      const image = page.locator('picture img:visible').first()
+      await expect(image).toHaveAttribute('loading', 'eager')
+      await expect(image).toHaveJSProperty('currentSrc', requests[0])
+      await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true)
+    })
+  })
 }
 
 test('完整中文字型宣告延後載入,正文與襯線備援都支援網站字集以外的中文', async ({ page }) => {

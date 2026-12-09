@@ -116,7 +116,11 @@ export default defineFontProvider('content', async (_options, context) => {
     async resolveFont(family, options) {
       if (!google) return
       if (family === 'Noto Sans TC Full' || family === 'Noto Serif TC Full') {
-        return google.resolveFont(family.replace(/ Full$/, ''), options)
+        const full = await google.resolveFont(family.replace(/ Full$/, ''), options)
+        if (!full?.fonts.length) throw new Error(`無法建立 ${family} 完整字型`)
+        // 別名只註冊字型;實際頁面已有主字體的度量備援。不要替未使用的
+        // .wy-full-* 宣告再產生備援 CSS,避免建置每次另抓遠端字型度量。
+        return { ...full, fallbacks: [] }
       }
       if (!['Noto Sans TC', 'Noto Serif TC'].includes(family)) return
       const content = family === 'Noto Serif TC' ? serif : glyphs

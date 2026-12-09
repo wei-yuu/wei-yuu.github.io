@@ -14,6 +14,12 @@ export default defineNuxtConfig({
 
   // SRS §2.1:核心框架採 SSG 靜態導出
   ssr: true,
+  // P1-15:閱讀首屏時保留頻寬;滑鼠移入或鍵盤聚焦連結後才準備下一頁。
+  experimental: {
+    defaults: {
+      nuxtLink: { prefetchOn: { visibility: false, interaction: true } },
+    },
+  },
   nitro: {
     preset: 'github-pages',
     // P1-14:404 fallback 沒有頁面 payload,仍需讀公開內容判斷未知專案。
