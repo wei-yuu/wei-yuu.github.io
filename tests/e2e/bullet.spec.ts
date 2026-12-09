@@ -33,7 +33,10 @@ test.describe('彈幕 Demo', () => {
   })
 
   test('空白輸入送出時,顯示錯誤訊息,不會加入播放佇列', async ({ page }) => {
+    // 此案例只驗證是否入列;停用自動播放,避免正常出彈使長度前後不同。
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/projects/wedding/bullet-engine')
+    await expect(page.getByTestId('bullet-stage')).toHaveCount(0)
     const submit = page.getByRole('button', { name: '發送' })
 
     const lengthBefore = await page.getByTestId('bullet-magazine-length').textContent()
