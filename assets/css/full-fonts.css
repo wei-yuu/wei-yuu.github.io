@@ -1,0 +1,9 @@
+/* 此獨立 CSS 只註冊完整 CJK 家族,由 fullFonts.client.ts 延後載入。
+   主樣式透過 CSS 變數引用它們,避免 Nuxt Fonts 再把完整宣告注入首屏。 */
+.wy-full-sans {
+  font-family: 'Noto Sans TC Full';
+}
+
+.wy-full-serif {
+  font-family: 'Noto Serif TC Full';
+}

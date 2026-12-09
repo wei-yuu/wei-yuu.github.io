@@ -49,8 +49,11 @@ axe WCAG AA 檢查，以及鍵盤、減少動態與靜態 404 復原。使用
 
 `utils/contentFontProvider.ts` 在建置時收集 UI、目前內容快取(無快取時讀備份)的字元，
 將 Noto Sans TC／Noto Serif TC 分為首頁、內頁內容與其餘 CJK 字集；襯線內容字集
-只含章節與專案標題。字重保留 400–700 variable font，不一次預載完整中文字型。
-彈幕輸入不在內容字集內的中文，仍使用原始完整 CJK 分片。字型解析失敗會中止建置。
+只含章節與專案標題，首頁襯線分片也只保留標題字元。字重保留 400–700 variable font。
+首屏只宣告已知內容字集；`full-fonts.css` 以 `Full` 別名保留同字體的完整 CJK 分片，
+由 `fullFonts.client.ts` 在聚焦文字輸入時載入，供彈幕等訪客輸入使用。
+Tailwind 透過 CSS 變數引用備援別名，並停用 Fonts 的變數掃描，避免完整宣告再混入首屏。
+備援樣式請求失敗時，核心內容仍使用已知字集，其餘文字使用系統備援；字型解析失敗則中止建置。
 Tailwind 只注入 `assets/css/main.css`，避免重複產生樣式與字型宣告。
 
 首頁與內頁共用 `HorizonPicture`，以原生 picture 的 media 選擇 768px 前後的原始構圖，
@@ -89,6 +92,30 @@ Chromium 151、預設 mobile／desktop 模擬節流、light、每個情境一次
 Performance 仍未達 SRS，P1-15 維持未完成；報告存於 `.cache/performance/`。
 另以 4 倍 CPU 節流測量 390／1280px、light／dark 的主題、手機選單及彈幕操作，
 各情境最大 Event Timing 為 48–80ms；這是本機互動樣本，正式 INP 仍待發布後驗證。
+
+2026-12-08 以相同版本、節流、主題與冷啟動設定量測最新靜態產物，每個情境一次：
+
+| 路由 | 手機 Performance／LCP | 桌機 Performance／LCP |
+| --- | --- | --- |
+| `/` | 98／2.107s | 100／0.488s |
+| `/wilson` | 86／3.306s | 100／0.687s |
+| `/yura` | 86／3.305s | 100／0.727s |
+| `/projects` | 85／3.456s | 100／0.725s |
+| `/projects/wedding` | 83／3.685s | 99／0.747s |
+| `/projects/wedding/bullet-engine` | 86／3.306s | 100／0.727s |
+| `/projects/wedding/story-timeline` | 88／3.154s | 100／0.645s |
+
+首頁 HTML 為 51,736 bytes，比前次 268,403 bytes 減少約 81%；首屏 `@font-face`
+由 216 則減至 12 則。閱讀頁面不請求完整 CJK 宣告，聚焦文字輸入後才載入。
+Wilson 頁字型傳輸由 267,853 減至 247,137 bytes。14 情境的 Accessibility／
+Best Practices／SEO 均為 100，CLS 最大 0.0477；LCP 較前次降低，但部分
+Performance 分數仍有波動。首輪首頁 LCP 曾量到 1.964s，最終為 2.107s，不能視為穩定達標。
+P1-15 仍未完成，後續優先拆分內頁共用的 153KB 正文字集，再於正式主機與實機複測。
+lint、typecheck、94 項單元、22 項整合、generate、103 項 E2E 通過；測試涵蓋
+任意中文的兩種原字體備援與備援樣式載入失敗時的閱讀、輸入及主題切換。
+另以 4 倍 CPU 節流重測 390／1280px、light／dark 的主題、手機選單、首次聚焦、
+中文輸入與彈幕發送，四組最大 Event Timing 均為 48ms；仍僅為本機互動樣本。
+原始報告存於 `.cache/performance/2026-12-08-final/`（不納入 Git）。
 
 ## 部署
 

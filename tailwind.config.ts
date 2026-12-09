@@ -23,8 +23,8 @@ export default <Partial<Config>>{
       // 不動預設的 font-sans。h1/h2/h3 各自拆桌機(-lg)/手機兩組數值,套用方式
       // 是 `text-h1 lg:text-h1-lg`,對應文件給的手機╱桌機兩個尺寸區間。
       fontFamily: {
-        sans: ['Noto Sans TC', 'system-ui', 'sans-serif'],
-        'serif-tc': ['Noto Serif TC', 'serif'],
+        sans: ['Noto Sans TC', 'var(--wy-font-sans-fallback)', 'system-ui', 'sans-serif'],
+        'serif-tc': ['Noto Serif TC', 'var(--wy-font-serif-fallback)', 'serif'],
         'display-en': ['Georgia', 'serif'],
       },
       fontSize: {

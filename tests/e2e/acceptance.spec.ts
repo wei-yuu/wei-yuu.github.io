@@ -101,13 +101,37 @@ for (const width of [390, 1280]) {
   }
 }
 
-test('網站字集以外的中文仍可載入完整字型', async ({ page }) => {
-  await page.goto('/projects/wedding/bullet-engine')
+test('完整中文字型宣告延後載入,正文與襯線備援都支援網站字集以外的中文', async ({ page }) => {
+  const response = await page.goto('/projects/wedding/bullet-engine')
+  expect(await response!.text()).not.toMatch(/@font-face\s*\{[^}]*font-family:[^;}]*TC Full/)
+  await page.waitForLoadState('networkidle')
+  expect(await page.evaluate(() => [...document.fonts].some((face) => face.family.endsWith('TC Full')))).toBe(false)
+  await page.getByRole('textbox', { name: '輸入祝福彈幕' }).focus()
+  await expect.poll(() => page.evaluate(() => ['Noto Sans TC Full', 'Noto Serif TC Full'].every((family) => [...document.fonts].some((face) => face.family === family)))).toBe(true)
   const loaded = await page.evaluate(async () => {
-    const faces = await document.fonts.load('16px "Noto Sans TC"', '龜')
-    return faces.length > 0 && faces.every((face) => face.status === 'loaded')
+    const results = await Promise.all(['Noto Sans TC Full', 'Noto Serif TC Full'].map((family) => document.fonts.load(`16px "${family}"`, '龜')))
+    return results.every((faces) => faces.length > 0 && faces.every((face) => face.status === 'loaded'))
   })
   expect(loaded).toBe(true)
+})
+
+test('完整字型樣式暫時載入失敗時,核心頁面仍可閱讀與操作', async ({ page }) => {
+  const errors: string[] = []
+  let blocked = false
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route(/\/full-fonts\.[^/]+\.css/, (route) => {
+    blocked = true
+    return route.abort()
+  })
+  await page.goto('/projects/wedding/bullet-engine')
+  await page.waitForLoadState('networkidle')
+  await page.getByRole('textbox', { name: '輸入祝福彈幕' }).fill('龜')
+  await expect.poll(() => blocked).toBe(true)
+  await expect(page.getByRole('textbox', { name: '輸入祝福彈幕' })).toHaveValue('龜')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1)
+  await page.getByRole('button', { name: '切換為深色模式' }).filter({ visible: true }).click()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  expect(errors).toEqual([])
 })
 
 test('320px 故事正文保有可閱讀寬度', async ({ page }) => {
