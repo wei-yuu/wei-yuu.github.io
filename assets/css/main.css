@@ -1,3 +1,8 @@
+:root {
+  --wy-font-sans-fallback: 'Noto Sans TC Full';
+  --wy-font-serif-fallback: 'Noto Serif TC Full';
+}
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

@@ -50,28 +50,6 @@ export function collectFontGlyphs(root: string, scope: 'site' | 'home' | 'serif'
   return [...new Set([...text].filter((char) => char.codePointAt(0)! >= 32))].sort()
 }
 
-export function excludeGlyphs(ranges: string[], glyphs: string[]) {
-  const points = glyphs.map((char) => char.codePointAt(0)!).sort((a, b) => a - b)
-  const result: string[] = []
-  const emit = (start: number, end: number) => {
-    if (start <= end) result.push(`U+${start.toString(16)}${start === end ? '' : `-${end.toString(16)}`}`)
-  }
-  for (const range of ranges) {
-    const match = /^U\+([\da-f?]+)(?:-([\da-f]+))?$/i.exec(range.trim())
-    if (!match) throw new Error(`無效字型 unicode-range: ${range}`)
-    let start = parseInt(match[1]!.replace(/\?/g, '0'), 16)
-    const end = parseInt(match[2] ?? match[1]!.replace(/\?/g, 'f'), 16)
-    for (const point of points) {
-      if (point < start) continue
-      if (point > end) break
-      emit(start, point - 1)
-      start = point + 1
-    }
-    emit(start, end)
-  }
-  return result
-}
-
 export default defineFontProvider('content', async (_options, context) => {
   const google = await providers.google()(context)
   const root = fileURLToPath(new URL('../', import.meta.url))
@@ -81,32 +59,32 @@ export default defineFontProvider('content', async (_options, context) => {
   const homeSet = new Set(home)
   return {
     async resolveFont(family, options) {
-      if (!google || !['Noto Sans TC', 'Noto Serif TC'].includes(family)) return
+      if (!google) return
+      if (family === 'Noto Sans TC Full' || family === 'Noto Serif TC Full') {
+        return google.resolveFont(family.replace(/ Full$/, ''), options)
+      }
+      if (!['Noto Sans TC', 'Noto Serif TC'].includes(family)) return
       const content = family === 'Noto Serif TC' ? serif : glyphs
+      // 首頁沒有襯線正文,只保留標題實際使用且與首頁共用的字元。
+      const primaryGlyphs = family === 'Noto Serif TC' ? content.filter((char) => homeSet.has(char)) : home
       const remaining = content.filter((char) => !homeSet.has(char))
-      const full = await google.resolveFont(family, options)
       const subset = await google.resolveFont(family, {
         ...options,
         options: { experimental: { glyphs: remaining } },
       })
       const primary = await google.resolveFont(family, {
         ...options,
-        options: { experimental: { glyphs: home } },
+        options: { experimental: { glyphs: primaryGlyphs } },
       })
-      if (!full || !subset?.fonts.length || !primary?.fonts.length) throw new Error(`無法建立 ${family} 內容字型`)
+      if (!subset?.fonts.length || !primary?.fonts.length) throw new Error(`無法建立 ${family} 內容字型`)
       return {
-        ...full,
-        // 字集互斥,避免瀏覽器為相同字元下載內容字型與原始分片。任意新輸入
-        // 中文仍由其餘完整 CJK 分片提供,不犧牲彈幕的字元支援。
-        fonts: [...full.fonts.flatMap((font) => {
-          const unicodeRange = excludeGlyphs(font.unicodeRange ?? ['U+0-10ffff'], [...content, ...home])
-          return unicodeRange.length ? [{ ...font, unicodeRange }] : []
-        }), ...subset.fonts.map((font) => ({
+        // 首屏只宣告已知字集;完整 CJK 由獨立 CSS 的 Full 家族提供。
+        fonts: [...subset.fonts.map((font) => ({
           ...font,
           unicodeRange: remaining.map((char) => `U+${char.codePointAt(0)!.toString(16)}`),
         })), ...primary.fonts.map((font) => ({
           ...font,
-          unicodeRange: home.map((char) => `U+${char.codePointAt(0)!.toString(16)}`),
+          unicodeRange: primaryGlyphs.map((char) => `U+${char.codePointAt(0)!.toString(16)}`),
         }))],
       }
     },

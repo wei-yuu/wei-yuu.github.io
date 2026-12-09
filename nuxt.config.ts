@@ -34,6 +34,7 @@ export default defineNuxtConfig({
   // 己手動連 Google Fonts CDN,對 §2.2 的 LCP 門檻更友善。
   fonts: {
     throwOnError: true,
+    processCSSVariables: false,
     providers: { content: fileURLToPath(new URL('./utils/contentFontProvider.ts', import.meta.url)) },
     defaults: {
       // 同一組 variable font 涵蓋既有字重,不重複輸出每個字重的 CJK 分片。
@@ -45,6 +46,8 @@ export default defineNuxtConfig({
     families: [
       { name: 'Noto Sans TC', provider: 'content' },
       { name: 'Noto Serif TC', provider: 'content', preload: false },
+      { name: 'Noto Sans TC Full', provider: 'content', preload: false },
+      { name: 'Noto Serif TC Full', provider: 'content', preload: false },
     ],
   },
 
