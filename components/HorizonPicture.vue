@@ -12,7 +12,14 @@ const variants = (['light', 'dark'] as const).map((theme) => {
     // 內頁橫幅以寬度決定 cover 比例;首頁長海景依內容高度保留原解析度。
     { path: `/images/horizon-${theme}-mobile.png`, widths: props.inner ? [480, 828, 1086] : [1086], media: undefined },
   ].flatMap(({ path, widths, media }) => ['avif', 'webp', 'png'].map((format) => {
-    const urls = widths.map((width) => ({ src: image(path, { width, format }), width }))
+    const urls = widths.map((width) => {
+      // InnerPageHero 固定手機 160px / 桌機 208px;支援寬度下限 320 / 768px。
+      // 先裁掉 cover 永遠不會顯示的上下區域,再由相同的 object-cover 取中央。
+      // 桌機 455px >= 1672*208/768,且與母圖 941px 同為奇數,保持中心像素。
+      const height = media ? 455 : Math.ceil(width / 4) * 2
+      const modifiers = props.inner ? { width, height, fit: 'cover', format } : { width, format }
+      return { src: image(path, modifiers), width }
+    })
     return {
       src: urls.at(-1)!.src,
       srcset: urls.length > 1 ? urls.map(({ src, width }) => `${src} ${width}w`).join(', ') : urls[0]!.src,

@@ -85,7 +85,8 @@ for (const width of [390, 1280]) {
         if (request.resourceType() === 'image' && request.url().includes('/horizon-')) requests.push(request.url())
       })
       const suffix = width < 768 ? '-mobile.png' : '.png'
-      for (const path of ['/', '/wilson']) {
+      let innerSource: string | undefined
+      for (const path of ['/', '/wilson', '/yura']) {
         requests.length = 0
         await page.goto(path)
         await page.waitForLoadState('networkidle')
@@ -94,6 +95,8 @@ for (const width of [390, 1280]) {
         expect(requests).toHaveLength(1)
         expect(requests[0]).toContain(`horizon-${theme}${suffix}`)
         await expect(image).toHaveJSProperty('currentSrc', requests[0])
+        if (path === '/wilson') innerSource = requests[0]
+        if (path === '/yura') expect(requests[0]).toBe(innerSource)
       }
       const next = theme === 'light' ? 'dark' : 'light'
       await page.getByRole('button', { name: `切換為${next === 'dark' ? '深' : '淺'}色模式` }).filter({ visible: true }).click()
@@ -119,7 +122,8 @@ for (const [scale, width] of [[1, 480], [2, 828], [3, 1086]] as const) {
       await page.waitForLoadState('networkidle')
       await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(0)
       expect(requests).toHaveLength(1)
-      expect(requests[0]).toContain(`w_${width}&f_avif`)
+      expect(requests[0]).toContain(`s_${width}x${Math.ceil(width / 4) * 2}`)
+      expect(requests[0]).toContain('f_avif')
       const image = page.locator('picture img:visible').first()
       await expect(image).toHaveAttribute('loading', 'eager')
       await expect(image).toHaveJSProperty('currentSrc', requests[0])
