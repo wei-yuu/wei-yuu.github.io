@@ -124,10 +124,15 @@ export default defineFontProvider('content', async (_options, context) => {
       }
       if (!['Noto Sans TC', 'Noto Serif TC'].includes(family)) return
       const content = family === 'Noto Serif TC' ? serif : glyphs
-      // 首頁沒有襯線正文,只保留標題實際使用且與首頁共用的字元。
-      const primaryGlyphs = family === 'Noto Serif TC' ? content.filter((char) => homeSet.has(char)) : home
-      const remaining = content.filter((char) => !homeSet.has(char))
-      const groups = family === 'Noto Sans TC' ? partitionFontGlyphs(content, home, corpora) : remaining.length ? [remaining] : []
+      // 襯線中文標題不應因共用首頁字元而連帶下載整份 ASCII。
+      // 純中文與中英混合標題各依實際字元選檔,完整字集仍互斥保留。
+      const primaryGlyphs = family === 'Noto Serif TC' ? content.filter((char) => char.codePointAt(0)! <= 127) : home
+      const primarySet = family === 'Noto Serif TC' ? new Set(primaryGlyphs) : homeSet
+      const remaining = content.filter((char) => !primarySet.has(char))
+      // 中文仍沿用原先的首頁交集分組,避免故事頁為少量標題帶入其他頁的中文。
+      const groups = family === 'Noto Sans TC'
+        ? partitionFontGlyphs(content, home, corpora)
+        : [remaining.filter((char) => homeSet.has(char)), remaining.filter((char) => !homeSet.has(char))].filter((chars) => chars.length)
       const subsets = await Promise.all(groups.map((chars) => google.resolveFont(family, {
         ...options,
         options: { experimental: { glyphs: chars } },

@@ -133,14 +133,23 @@ describe('建置內容字型', () => {
     await expect(font!.resolveFont('Noto Sans TC Full', { weights: ['400 700'], styles: ['normal'], subsets: ['latin'], formats: ['woff2'] })).rejects.toThrow('完整字型')
   })
 
-  it('襯線首頁分片不包含只用於正文的首頁文字', async () => {
+  it('襯線 ASCII 與其餘標題字元分開,全部字元互斥保留', async () => {
     resolveFont.mockResolvedValue({ fonts: [{ src: [{ url: 'serif.woff2' }] }] })
     const font = await provider()({ storage: { getItem: vi.fn(), setItem: vi.fn() } })
-    await font!.resolveFont('Noto Serif TC', { weights: ['400 700'], styles: ['normal'], subsets: ['latin'], formats: ['woff2'] })
-    const primary = resolveFont.mock.calls[1]![1].options.experimental.glyphs as string[]
+    const result = await font!.resolveFont('Noto Serif TC', { weights: ['400 700'], styles: ['normal'], subsets: ['latin'], formats: ['woff2'] })
+    const chinese = resolveFont.mock.calls.slice(0, -1).flatMap((call) => call[1].options.experimental.glyphs as string[])
+    const primary = resolveFont.mock.calls.at(-1)![1].options.experimental.glyphs as string[]
     const titles = new Set(collectFontGlyphs(join(import.meta.dirname, '../..'), 'serif'))
     expect(primary.every((char) => titles.has(char))).toBe(true)
     expect(primary).toContain('A')
+    expect(primary.every((char) => char.codePointAt(0)! <= 127)).toBe(true)
+    expect(chinese.every((char) => char.codePointAt(0)! > 127)).toBe(true)
+    expect(chinese).toContain('關')
+    const home = new Set(collectFontGlyphs(join(import.meta.dirname, '../..'), 'home'))
+    expect(resolveFont.mock.calls[1]![1].options.experimental.glyphs).toEqual([...titles].filter((char) => !home.has(char)))
+    const ranges = result!.fonts.flatMap((face) => face.unicodeRange!)
+    expect(new Set(ranges).size).toBe(ranges.length)
+    expect(new Set(ranges)).toEqual(new Set([...titles].map((char) => `U+${char.codePointAt(0)!.toString(16)}`)))
   })
 
   it('內容字型解析失敗時中止,不輸出缺字的成功建置', async () => {

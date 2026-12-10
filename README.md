@@ -48,8 +48,11 @@ axe WCAG AA 檢查，以及鍵盤、減少動態與靜態 404 復原。使用
 ## 字型與海景載入
 
 `utils/contentFontProvider.ts` 在建置時收集 UI、目前內容快取(無快取時讀備份)的字元，
-將 Noto Sans TC／Noto Serif TC 分為首頁、內頁內容與其餘 CJK 字集；襯線內容字集
-只含章節與專案標題，首頁襯線分片也只保留標題字元。字重保留 400–700 variable font。
+將 Noto Sans TC 分為首頁、內頁內容與其餘 CJK 字集；Noto Serif TC 只收集章節與
+專案標題，獨立 ASCII（U+0020–U+007E），中文仍依首頁交集分為兩組互斥字元，
+避免故事頁帶入其他頁面的中文。純中文標題不下載 ASCII，中英混合標題按實際文字
+選擇分片。全部標題字元保留，瀏覽器實際字體
+檢查涵蓋拉丁文字。字重保留 400–700 variable font。
 首屏只宣告已知內容字集；`full-fonts.css` 以 `Full` 別名保留同字體的完整 CJK 分片，
 由 `fullFonts.client.ts` 在聚焦文字輸入時載入，供彈幕等訪客輸入使用。
 Tailwind 透過 CSS 變數引用備援別名，並停用 Fonts 的變數掃描，避免完整宣告再混入首屏。
@@ -248,6 +251,49 @@ lint、typecheck、98 項單元、22 項整合、generate、113 項 E2E 全數�
 Safari、讀屏器、正式主機／實機與正式 INP 仍待驗證。基準報告存於
 `.cache/performance/2026-12-10-before/`，裁切版存於
 `.cache/performance/2026-12-10-crop-final/`（均不納入 Git）。
+
+2026-12-10 後續襯線字型分片，將 168 個既有標題字元改分為 95 個 ASCII，
+其餘中文保留原首頁交集的 21／52 字元分組，三組覆蓋互斥且完整。
+維持 Noto Serif TC、400–700 variable font、無襯線分片與完整 CJK 輸入備援。
+Chromium 確認純中文標題的 ASCII face 未載入，
+渲染英文後才載入，實際 platform font 為自架 Noto Serif TC（內部名稱含 ExtraLight）。
+
+同一環境下，調整前後對三種代表頁面各冷啟動 3 次，手機 LCP 中位數如下。
+版本、主題與節流沿用前輪；不挑選 Performance 最高的報告：
+
+| 路由 | 調整前 LCP 中位數 | 調整後 LCP 中位數 |
+| --- | --- | --- |
+| `/wilson` | 3.012s | 2.862s |
+| `/projects/wedding/bullet-engine` | 3.164s | 3.008s |
+| `/projects/wedding` | 3.387s | 3.386s |
+
+最終 7 路由 × mobile／desktop 首輪結果與字型 HTTP 傳輸量（bytes）：
+
+| 路由 | 字型傳輸調整前 → 後 | 手機 Performance／LCP | 桌機 Performance／LCP |
+| --- | --- | --- | --- |
+| `/` | 37,407 → 37,407 | 98／2.104s | 100／0.445s |
+| `/wilson` | 200,404 → 180,472 | 89／2.862s | 100／0.611s |
+| `/yura` | 129,482 → 109,550 | 95／2.411s | 100／0.569s |
+| `/projects` | 208,778 → 188,846 | 89／3.013s | 100／0.651s |
+| `/projects/wedding` | 208,778 → 210,393 | 87／3.386s | 100／0.710s |
+| `/projects/wedding/bullet-engine` | 208,778 → 188,846 | 89／3.008s | 100／0.655s |
+| `/projects/wedding/story-timeline` | 178,151 → 178,151 | 90／2.861s | 100／0.610s |
+
+Wilson、Yura、作品列表與彈幕頁的字型傳輸減少 19,932 bytes，Wilson 約少 10%、
+Yura 約少 15%；故事頁保留原中文分片，傳輸量不變。中英混合的婚禮總覽使用
+三份襯線分片，比原先多一個請求，增加 1,615 bytes（約 0.8%），
+需保留在後續效能比較中。首頁不使用中文襯線字，字型傳輸仍為 37,407 bytes。
+14 情境的 Accessibility／Best Practices／SEO 均 100，CLS 最大 0.0477；
+手機 LCP 與多頁 Performance 尚未達 SRS，P1-15 仍未完成。後續續查無襯線字型
+與主執行緒時序，再於正式主機／實機複測。
+
+lint、typecheck、98 項單元、22 項整合、generate、115 項 E2E 全數通過；
+靜態 HTML、公開內容 JSON、36 個海景 source 與 219 個字型檔案均已檢查，
+首頁 HTML 為 53,477 bytes、17 則字型宣告（前輪 53,211 bytes／16 則，多 266 bytes）。
+4 倍 CPU 下，390／1280px × light／dark 的主題、選單、首次聚焦、中文輸入與彈幕發送，最大 Event Timing 為
+40–72ms，僅本機樣本，並非正式 INP。Safari、讀屏器與正式 INP 仍待驗證。
+報告存於 `.cache/performance/2026-12-10-serif-before/` 與
+`.cache/performance/2026-12-10-serif-final/`（不納入 Git）。
 
 ## 部署
 
