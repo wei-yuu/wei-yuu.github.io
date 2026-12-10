@@ -75,6 +75,16 @@ picture 出現時只提早啟用目前主題的圖片，由同一個原生 img �
 避免預載小圖但顯示快取大圖的重複請求。SSR 與 client 的 loading 值保持一致；
 首頁及桌機維持 head AVIF 預載。
 
+內頁橫幅另在 IPX 建置期以 `fit: 'cover'` 置中裁切，輸出桌機 1672×455px，
+手機 480×240／828×414／1086×544px。手機橫幅固定 160px，支援最小寬度 320px；
+桌機橫幅固定 208px，斷點 768px，裁切後的長寬比仍小於這兩個邊界的橫幅比例，
+因此瀏覽器仍以寬度縮放、顯示與母圖相同的中心區域。桌機母圖 941px 與輸出
+455px 同為奇數，手機 1448px 與最大輸出 544px 同為偶數，保留整數中心裁切。
+首頁沿用完整圖片；從首頁首次進入內頁會取得新的小型裁切圖，後續內頁共用快取。
+無損 PNG 回歸檢查未縮放的中央像素完全一致，並涵蓋
+320／390／767／768／1280／1920px 的顯示；轉碼工具沿用
+[Nuxt Image IPX](https://image.nuxt.com/providers/ipx)。
+
 全站 NuxtLink 採 `prefetchOn: { visibility: false, interaction: true }`，滑鼠移入或
 鍵盤聚焦時才預載下一頁，避免閱讀首屏時抓取其他頁面的程式與 payload。手機仍可
 直接點擊導航，無須先預載（[NuxtLink 文件](https://nuxt.com/docs/3.x/api/components/nuxt-link#custom-prefetch-triggers)）。
@@ -199,6 +209,45 @@ lint、typecheck、98 項單元、22 項整合、generate、110 項 E2E 全部�
 與彈幕發送，最大 Event Timing 為 48–96ms；仍僅為本機互動樣本。
 正式主機、實機、正式 INP、Safari 與讀屏器仍待驗證。原始報告存於
 `.cache/performance/2026-12-09-loading-final/`（不納入 Git）。
+
+2026-12-10 完成內頁海景預裁切，維持 Node 22.23.2／npm 10.9.8、Lighthouse 13.5.0／
+Chromium 151、light、預設 mobile／desktop 模擬節流與冷啟動設定。
+先重建已提交版本，對 Wilson、彈幕頁各測 3 次；再對裁切版相同頁面各測 3 次：
+
+| 路由 | 裁切前手機 LCP 中位數 | 裁切後手機 LCP 中位數 |
+| --- | --- | --- |
+| `/wilson` | 3.164s | 3.011s |
+| `/projects/wedding/bullet-engine` | 3.164s | 3.160s |
+
+Wilson 中位數降低約 153ms；彈幕頁僅差 4ms，沒有明顯改善。
+
+最終 7 路由 × mobile／desktop 的首輪結果如下，未挑選分數最高的報告：
+
+| 路由 | 手機 Performance／LCP | 桌機 Performance／LCP |
+| --- | --- | --- |
+| `/` | 98／1.955s | 100／0.460s |
+| `/wilson` | 88／3.011s | 100／0.616s |
+| `/yura` | 93／2.560s | 100／0.572s |
+| `/projects` | 88／3.160s | 100／0.690s |
+| `/projects/wedding` | 86／3.388s | 100／0.717s |
+| `/projects/wedding/bullet-engine` | 88／3.167s | 100／0.688s |
+| `/projects/wedding/story-timeline` | 90／2.864s | 100／0.610s |
+
+手機內頁海景傳輸由 26,323 降至 6,869 bytes（約少 74%）；這是 828px AVIF 的
+HTTP 傳輸量，檔案本身為 6,581 bytes。首頁圖片與 HTML 保持原樣，這次首頁
+單次 LCP 1.955s 不能歸因於裁切，也不能視為穩定達標。
+字型傳輸未變，Wilson 仍為 200,404 bytes，仍需處理首屏資源競爭。
+14 情境的 Accessibility／Best Practices／SEO 均 100，CLS 最大 0.0477；
+手機 LCP 與多頁 Performance 尚未達 SRS，P1-15 保持未完成。
+
+lint、typecheck、98 項單元、22 項整合、generate、113 項 E2E 全數通過；
+靜態 HTML、公開內容 JSON、36 個海景 source 及 218 個字型檔案已檢查。
+新增裁切中央像素與斷點邊界回歸，並驗證首頁 → Wilson → Yura 的圖片選擇與快取。
+4 倍 CPU 下，390／1280px × light／dark 的主題、選單、首次聚焦、中文輸入與
+彈幕發送，最大 Event Timing 為 48–96ms，僅為本機樣本，並非正式 INP。
+Safari、讀屏器、正式主機／實機與正式 INP 仍待驗證。基準報告存於
+`.cache/performance/2026-12-10-before/`，裁切版存於
+`.cache/performance/2026-12-10-crop-final/`（均不納入 Git）。
 
 ## 部署
 
