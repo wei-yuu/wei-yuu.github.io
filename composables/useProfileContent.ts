@@ -1,21 +1,22 @@
 import type { ProfileContent } from '~/types/notion'
+import { selectProfileContent } from '~/utils/profileContent'
 
 export function useProfileContent(person: 'Yura' | 'Wilson') {
   // key 一定要帶 person——否則 SPA 導航在 /yura 與 /wilson 之間切換時,
   // useAsyncData 會共用同一份 cache,導致換頁後資料沒更新還顯示上一個人的內容。
-  const { data, status, error } = useAsyncData<ProfileContent>(`profile-content-${person}`, () =>
-    $fetch('/api/content', { responseType: 'json' }),
+  const { data, status, error } = useAsyncData(`profile-content-${person}`, async () =>
+    selectProfileContent(await $fetch<ProfileContent>('/api/content', { responseType: 'json' }), person),
   )
 
   const experiences = computed(() =>
     (data.value?.experiences ?? [])
-      .filter((item) => isForPerson(item.targetUsers, person))
+      .slice()
       .sort((a, b) => (b.period?.start ?? '').localeCompare(a.period?.start ?? '')),
   )
 
   const skills = computed(() =>
     (data.value?.skills ?? [])
-      .filter((item) => isForPerson(item.targetUsers, person))
+      .slice()
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
   )
 
@@ -25,12 +26,11 @@ export function useProfileContent(person: 'Yura' | 'Wilson') {
     (data.value?.people ?? []).find((item) => item.name.toLowerCase() === person.toLowerCase()),
   )
 
-  // §4.2 內容順序「相關作品入口」:用 RoleAttribution 判斷此人是否參與該專案,
-  // 未填 Slug 的佔位列跟著濾掉,不產生 /projects/(空字串) 這種連結。
+  // §4.2:selectProfileContent 已依 RoleAttribution 與 Slug 篩選作品入口。
+  // 排序前複製陣列,不修改共享的 async-data 快取。
   const relatedProjects = computed(() =>
     (data.value?.projects ?? [])
-      .filter((item) => item.slug.length > 0)
-      .filter((item) => item.roleAttribution.some((r) => r.person.toLowerCase() === person.toLowerCase()))
+      .slice()
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)),
   )
 
