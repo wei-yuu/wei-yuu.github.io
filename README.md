@@ -18,6 +18,11 @@ npm run dev        # http://localhost:3000
 作為第一次建置或 Notion 完全不可用時的種子資料)。Owner/TargetUser/TechStack/TechUsed
 採 Relation + Rollup 指向 People/TechStack 兩個共用主資料庫,詳見 SRS §3.1。
 
+履歷透過 `utils/profileContent.ts` 在 async-data handler 回傳前選取本人資料,
+SSG payload 僅保留該人物的 People／Experiences／Skills,以及相關作品卡片需要的
+`id`／`title`／`slug`／`summary`／`order`。人物仍使用各自的快取 key;
+公開 `/api/content` 與作品頁資料保持完整,首頁沿用同一人物選取邏輯。
+
 ```bash
 cp .env.example .env   # 填入 NOTION_API_KEY 與四個資料庫 ID
 npm run fetch:content  # 產出 .cache/active-content.json,並逆向覆寫 content/backup/*.json
@@ -294,6 +299,61 @@ lint、typecheck、98 項單元、22 項整合、generate、115 項 E2E 全數�
 40–72ms，僅本機樣本，並非正式 INP。Safari、讀屏器與正式 INP 仍待驗證。
 報告存於 `.cache/performance/2026-12-10-serif-before/` 與
 `.cache/performance/2026-12-10-serif-final/`（不納入 Git）。
+
+2026-12-14 完成履歷 payload 選取：`useProfileContent` 在 async-data handler
+回傳前保留當前人物的 People／Experiences／Skills 與相關作品入口，作品卡片只保留
+`id`／`title`／`slug`／`summary`／`order`。人名大小寫、共用經歷／技能、未發布作品
+篩選、排序與人物獨立快取延續既有規則。公開 `/api/content` 與作品頁仍使用完整資料；
+首頁沿用兩位人物的選取邏輯。
+
+下表區分未壓縮 JSON 檔案大小與本機伺服器壓縮後的 HTTP 傳輸量（bytes，含回應標頭）。
+壓縮後的節省比例不等於原始 JSON，正式 GitHub Pages 的結果仍須發布後確認：
+
+| 路由 | 原始 JSON 前 → 後 | JSON 減少 | 本機 HTTP 前 → 後 |
+| --- | --- | --- | --- |
+| `/` | 17,482 → 12,868 | 26.4% | 6,723 → 6,439 |
+| `/wilson` | 10,751 → 5,479 | 49.0% | 5,955 → 3,398 |
+| `/yura` | 10,749 → 949 | 91.2% | 5,957 → 1,270 |
+
+七條正式路由的可見文字與 metadata 均與調整前一致；HTML 大小、17 則字型宣告、
+字型下載量與海景來源不變。其他四條作品路由的 payload 仍各為 10,750 bytes。
+
+維持 Node 22.23.2／npm 10.9.8、Lighthouse 13.5.0／Chromium 151、light、
+預設 mobile／desktop 模擬節流；同一內容快取與本機靜態伺服器，調整前後對首頁與
+兩份履歷各冷啟動三次。手機 LCP 中位數如下：
+
+| 路由 | 調整前 LCP | 調整後 LCP | TBT 中位數前 → 後 |
+| --- | --- | --- | --- |
+| `/` | 2.108s | 2.002s | 47.5 → 47.5ms |
+| `/wilson` | 2.876s | 2.865s | 100 → 121ms |
+| `/yura` | 2.415s | 2.409s | 53.5 → 45.5ms |
+
+本輪可確認 payload 變小，LCP 尚無穩定改善證據。Wilson 的 TBT 中位數由
+100 上升至 121ms，另兩頁持平或下降；此為觀測結果，尚未釐清因果，
+列入後續主執行緒調查，不能宣稱本輪改善了主執行緒耗時。
+最終七路由 × mobile／desktop 首輪如下，未挑選最高分報告：
+
+| 路由 | 手機 Performance／LCP | 桌機 Performance／LCP |
+| --- | --- | --- |
+| `/` | 98／2.002s | 100／0.459s |
+| `/wilson` | 89／2.871s | 100／0.620s |
+| `/yura` | 96／2.414s | 100／0.573s |
+| `/projects` | 89／3.015s | 100／0.653s |
+| `/projects/wedding` | 87／3.386s | 100／0.713s |
+| `/projects/wedding/bullet-engine` | 93／3.013s | 100／0.650s |
+| `/projects/wedding/story-timeline` | 94／2.860s | 100／0.612s |
+
+14 情境的 Accessibility／Best Practices／SEO 均 100，CLS 最大 0.0477。
+手機 LCP 與多頁 Performance 仍未達 SRS，P1-15 維持未完成；
+後續仍須調查首屏資源與主執行緒耗時，並於正式主機／實機複測。
+
+lint、typecheck、101 項單元、22 項整合、generate 與 118 項 E2E 全數通過。
+新增回歸涵蓋人物／共用資料選取、作品卡片欄位、來源不被排序修改、空資料、
+靜態 payload、停用 JavaScript 的履歷與列印樣式、人物切換與案例正文。
+靜態產物的公開 JSON、36 個海景 source、219 個字型檔與測試資料排除均已確認。
+Safari、讀屏器、正式主機／實機與正式 INP 仍待驗證。
+基準與最終報告分別存於 `.cache/performance/2026-12-14-payload-before/`、
+`.cache/performance/2026-12-14-payload-final/`（不納入 Git）。
 
 ## 部署
 
