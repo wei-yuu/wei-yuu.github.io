@@ -364,12 +364,23 @@ AVIF／WebP／PNG 備援，依預覽框顯示寬度產生有限的 1x／2x 候�
 傳輸量相較 2026-12-14 報告由 88,260 降至 41,552 bytes（少 46,708 bytes，
 約 53%）。這是跨次量測的傳輸量比較，不能據此判斷 LCP 因果。
 
-相同 Lighthouse 13.5.0／Chromium 151 手機模擬節流下，本輪三次
-`/projects/wedding` Performance 為 77／83／77、LCP 4.210／3.904／
-4.206s；仍未達 SRS 的手機 Performance ≥95 與 LCP ≤2.0s。
-LCP 元素是首屏內頁海景，需續查首屏繪製與字型；本輪圖片主要位於頁面下方。
+2026-12-17 複查量測方式：前一輪 77／83／77、LCP 4.210／3.904／4.206s
+使用 Python `http.server`，未沿用此前報告的 `serve` 壓縮回應；這組數字
+不得與舊基準直接比較。改用 Node 22、`npx serve .output/public -p 4173`、
+相同 `/projects/wedding` URL、Lighthouse 13.5.0／Chromium 151 與預設
+手機模擬節流，三次 Performance 為 90／90／86、LCP 3.031／3.012／3.315s
+（中位數 3.031s），仍未達 SRS 的手機 Performance ≥95 與 LCP ≤2.0s。
+LCP 元素是首屏內頁海景；本輪縮小的預覽圖片主要位於頁面下方。
+
+診斷性實驗以 Lighthouse `--blocked-url-patterns='**/_fonts/**'` 暫時阻擋
+字型下載，三次 Performance 96／97／96、LCP 2.263／2.264／2.272s
+（中位數 2.264s）。這會改變正式字體渲染，不能直接當作修正；
+但相較正常量測約 767ms 的中位數差距，支持下一步優先減少首屏字型請求，
+並保留 Noto Sans／Serif TC 與完整中文字元備援。正常量測在首屏期間下載
+7 個字型分片，後續須確認哪些字元確實需要在首屏立即載入。
 lint、typecheck、101 單元、22 整合、generate 與 122 項 E2E 通過。
-報告存於 `.cache/performance/2026-12-17-preview/`（不納入 Git），
+初次與可比量測分別存於 `.cache/performance/2026-12-17-preview/`、
+`.cache/performance/2026-12-17-serve/`（均不納入 Git），
 Safari、讀屏器、正式主機／實機及正式 INP 仍待驗證。
 
 ## 部署
