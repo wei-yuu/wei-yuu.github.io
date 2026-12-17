@@ -66,3 +66,21 @@ test('首頁保留完整構圖,內頁三種格式的裁切資源皆可靜態存�
     expect((await request.get(source)).ok()).toBe(true)
   }
 })
+
+for (const [scale, width] of [[1, 480], [2, 828], [3, 1086]] as const) {
+  test.describe(`首頁手機 ${scale}x 海景`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: scale, colorScheme: 'light' })
+    test('依裝置像素比只下載一張完整構圖圖片', async ({ page }) => {
+      const requests: string[] = []
+      page.on('request', (request) => {
+        if (request.resourceType() === 'image' && request.url().includes('horizon-light-mobile.png')) requests.push(request.url())
+      })
+      await page.goto('/')
+      await page.waitForLoadState('networkidle')
+      expect(requests).toHaveLength(1)
+      expect(requests[0]).toContain(`w_${width}`)
+      expect(requests[0]).toContain('f_avif')
+      await expect(page.locator('picture img:visible').first()).toHaveJSProperty('currentSrc', requests[0])
+    })
+  })
+}

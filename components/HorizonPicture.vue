@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const props = withDefaults(defineProps<{ inner?: boolean }>(), { inner: false })
 
-const eagerTheme = import.meta.client && props.inner && !matchMedia('(min-width: 768px)').matches
+const eagerTheme = import.meta.client && !matchMedia('(min-width: 768px)').matches
   ? document.documentElement.classList.contains('dark') ? 'dark' : 'light'
   : undefined
 
@@ -9,8 +9,8 @@ const image = useImage()
 const variants = (['light', 'dark'] as const).map((theme) => {
   const sources = [
     { path: `/images/horizon-${theme}.png`, widths: [1672], media: '(min-width: 768px)' },
-    // 內頁橫幅以寬度決定 cover 比例;首頁長海景依內容高度保留原解析度。
-    { path: `/images/horizon-${theme}-mobile.png`, widths: props.inner ? [480, 828, 1086] : [1086], media: undefined },
+    // 內頁橫幅以寬度決定 cover 比例;首頁長海景依裝置像素比縮放完整構圖。
+    { path: `/images/horizon-${theme}-mobile.png`, widths: [480, 828, 1086], media: undefined },
   ].flatMap(({ path, widths, media }) => ['avif', 'webp', 'png'].map((format) => {
     const urls = widths.map((width) => {
       // InnerPageHero 固定手機 160px / 桌機 208px;支援寬度下限 320 / 768px。
@@ -35,8 +35,8 @@ const variants = (['light', 'dark'] as const).map((theme) => {
 // 原生 picture 的 source 也必須預渲染,靜態主機沒有執行期 IPX。
 prerenderRoutes(variants.flatMap(({ sources }) => sources.flatMap(({ urls }) => urls)))
 
-// 沿用 theme-init 設定的 html class。首頁與桌機保持 head 預載;
-// 手機內頁在 picture 出現時只啟用目前主題,
+// 沿用 theme-init 設定的 html class。桌機保持 head 預載;
+// 手機首頁與內頁在 picture 出現時只啟用目前主題,
 // 讓同一個原生 img 決定 srcset 與快取候選,避免 preload 先抓小圖、
 // picture 卻沿用快取大圖。client 的 loading 值與這次 DOM 啟用一致。
 useHead({
