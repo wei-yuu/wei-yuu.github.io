@@ -355,6 +355,23 @@ Safari、讀屏器、正式主機／實機與正式 INP 仍待驗證。
 基準與最終報告分別存於 `.cache/performance/2026-12-14-payload-before/`、
 `.cache/performance/2026-12-14-payload-final/`（不納入 Git）。
 
+2026-12-17 P1-15 婚禮案例預覽圖：保留原圖寬高、`object-contain` 與
+AVIF／WebP／PNG 備援，依預覽框顯示寬度產生有限的 1x／2x 候選圖。
+手機網站截圖在 500px 視窗以下提供 260／520px、較寬手機提供
+375／750px；桌機網站截圖提供 600／1200px；彈幕預覽在 `sm` 以下
+提供 375／750px，以上提供 600／1200px。390px、DPR 2 的 Chromium
+實際選到 520px 手機截圖與 750px 彈幕圖，兩張 AVIF 的本機 HTTP
+傳輸量相較 2026-12-14 報告由 88,260 降至 41,552 bytes（少 46,708 bytes，
+約 53%）。這是跨次量測的傳輸量比較，不能據此判斷 LCP 因果。
+
+相同 Lighthouse 13.5.0／Chromium 151 手機模擬節流下，本輪三次
+`/projects/wedding` Performance 為 77／83／77、LCP 4.210／3.904／
+4.206s；仍未達 SRS 的手機 Performance ≥95 與 LCP ≤2.0s。
+LCP 元素是首屏內頁海景，需續查首屏繪製與字型；本輪圖片主要位於頁面下方。
+lint、typecheck、101 單元、22 整合、generate 與 122 項 E2E 通過。
+報告存於 `.cache/performance/2026-12-17-preview/`（不納入 Git），
+Safari、讀屏器、正式主機／實機及正式 INP 仍待驗證。
+
 ## 部署
 
 `.github/workflows/ci.yml`:PR 跑 Stage 1-2.5;push main / `workflow_dispatch` /

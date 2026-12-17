@@ -83,8 +83,8 @@ useHead({
                保持原比例,靠外框留白容納不同構圖,不拉伸也不裁切。桌機/手機截圖仍依
                sm 斷點切換來源;圖說放在框外。
                NuxtPicture + format="avif,webp" 產生 avif → webp → PNG 三層 fallback
-               (Safari 15.4 不支援 AVIF);sizes 固定成單一尺寸,這些是手動切斷點的
-               固定圖片,不給預設的整組響應式斷點,避免衍生出三十幾個用不到的檔案。 -->
+               (Safari 15.4 不支援 AVIF);只為預覽外框需要的寬度產生 1x/2x
+               圖片,保留原圖尺寸屬性以避免版面跳動,不使用預設的整組斷點。 -->
           <div class="mt-6 grid gap-6 lg:grid-cols-2">
             <figure>
               <div :class="PREVIEW_FRAME" data-testid="preview-frame">
@@ -93,7 +93,7 @@ useHead({
                   format="avif,webp"
                   width="750"
                   height="1624"
-                  sizes="750px"
+                  sizes="260px 500:375px"
                   loading="lazy"
                   :alt="mobilePreview.alt"
                   :img-attrs="{ class: PREVIEW_IMAGE }"
@@ -104,7 +104,7 @@ useHead({
                   format="avif,webp"
                   width="1600"
                   height="1000"
-                  sizes="1600px"
+                  sizes="600px"
                   loading="lazy"
                   :alt="desktopPreview.alt"
                   :img-attrs="{ class: PREVIEW_IMAGE }"
@@ -121,7 +121,7 @@ useHead({
                   format="avif,webp"
                   width="1600"
                   height="900"
-                  sizes="1600px"
+                  sizes="375px sm:600px"
                   loading="lazy"
                   :alt="bulletPreview.alt"
                   :img-attrs="{ class: PREVIEW_IMAGE }"

@@ -199,6 +199,30 @@ test.describe('專案作品集', () => {
     }
   })
 
+  test('/projects/wedding 在 2x 手機與桌機載入符合預覽框的圖片', async ({ browser }) => {
+    for (const viewport of [
+      { width: 390, height: 844, site: 'wedding-site-mobile', siteWidth: 520, bulletWidth: 750 },
+      { width: 600, height: 900, site: 'wedding-site-mobile', siteWidth: 750, bulletWidth: 750 },
+      { width: 1280, height: 900, site: 'wedding-site-desktop', siteWidth: 1200, bulletWidth: 1200 },
+    ]) {
+      const context = await browser.newContext({ viewport, deviceScaleFactor: 2 })
+      try {
+        const page = await context.newPage()
+        await page.goto('/projects/wedding')
+        for (const image of [viewport.site, 'bullet-engine-preview']) {
+          const preview = page.locator(`img[src*="${image}"]`)
+          await preview.scrollIntoViewIfNeeded()
+          await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+          const expectedWidth = image === 'bullet-engine-preview' ? viewport.bulletWidth : viewport.siteWidth
+          await expect.poll(() => preview.evaluate((img: HTMLImageElement) => img.currentSrc)).toContain(`s_${expectedWidth}x`)
+        }
+      }
+      finally {
+        await context.close()
+      }
+    }
+  })
+
   // P1-16/P1-17：亮點摘要只有一個來源，列表、總覽入口與子頁 meta description 必須一致，
   // 且不得殘留已過時的「視差」說法。
   test('婚禮亮點的摘要在 /projects、總覽頁與子頁 meta 一致，且無過時文案', async ({ page }) => {
