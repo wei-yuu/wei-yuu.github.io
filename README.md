@@ -383,6 +383,19 @@ lint、typecheck、101 單元、22 整合、generate 與 122 項 E2E 通過。
 `.cache/performance/2026-12-17-serve/`（均不納入 Git），
 Safari、讀屏器、正式主機／實機及正式 INP 仍待驗證。
 
+2026-12-18 P1-15 字型診斷：沿用上段相同的 `serve`／Lighthouse 手機設定與既有
+靜態產物，暫時封鎖婚禮頁四個已快取的 Noto Sans TC 請求，三次 Performance
+均為 95、LCP 2.491／2.490／2.490s（中位數 2.490s）；封鎖三個 Noto Serif TC
+請求的一次測試則為 90、3.017s。單獨封鎖最大的 63KB Sans 分片時為
+90、2.954s。與正常載入的 LCP 中位數 3.031s 相比，應優先查 Sans 的多個
+首屏請求，而非只處理單一最大分片或 Serif。這些封鎖測試會改變字體顯示，
+只能用來定位瓶頸，不能視為達標方案；原始報告存於
+`.cache/performance/2026-12-18-font-diagnostic/`（不納入 Git）。
+嘗試合併 Sans 字元分片時發現字集收集器會讀取 Notion 快取的完整 JSON，
+可能包含未公開 metadata；取得新 Google Fonts 子集的建置因此未執行，
+候選程式碼已撤回。後續應先把字集來源限制為實際公開渲染內容，再驗證
+合併後的下載量、字元完整性與七條路由的 Lighthouse 指標。P1-15 仍未完成。
+
 ## 部署
 
 `.github/workflows/ci.yml`:PR 跑 Stage 1-2.5;push main / `workflow_dispatch` /
